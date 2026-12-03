@@ -80,9 +80,21 @@
 
   /* Studio */
   #studio { height:100%; display:flex; flex-direction:column; }
-  #haut, #bas { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; }
-  #haut { padding-top:max(8px, env(safe-area-inset-top)); }
-  #bas { padding-bottom:max(10px, env(safe-area-inset-bottom)); }
+  /* En haut, trois zones (Alexis, 04/12 : « mieux organisé ») : à gauche le retour et la marque ; au centre le format ;
+     à droite le dessin (couleurs, annuler, effacer), le zoom d'origine quand on a zoomé, puis caméra et plein écran. */
+  #haut { flex:none; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; padding:8px 12px;
+    padding-top:max(8px, env(safe-area-inset-top)); }
+  #haut .g, #haut .d { display:flex; align-items:center; gap:8px; min-width:0; }
+  #haut .d { justify-content:flex-end; }
+  /* En bas, deux lignes : la frise du temps, puis lecture à gauche, Enregistrer au centre, le son à droite */
+  #bas { flex:none; display:flex; flex-direction:column; gap:8px; padding:6px 12px; padding-bottom:max(10px, env(safe-area-inset-bottom)); }
+  #frise { display:flex; align-items:center; gap:12px; }
+  #frise span { font:600 13px var(--sf); font-variant-numeric:tabular-nums; letter-spacing:0; color:var(--t2); min-width:40px; }
+  #frise span:last-child { text-align:right; }
+  #commandes { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
+  #commandes > * { justify-self:start; }
+  #commandes > #rec { justify-self:center; }
+  #commandes > .d { justify-self:end; }
   /* Une barre d'outils = une pilule de verre, ses boutons en ronds (.tools de l'app) */
   .groupe { display:flex; gap:2px; align-items:center; padding:4px; border-radius:99px; background:var(--pane);
     box-shadow:inset 0 0 0 1px var(--edge); }
@@ -105,17 +117,23 @@
   #yt-cache { position:absolute; inset:0; background:#000; display:flex; align-items:center; justify-content:center;
     color:var(--t3); font:600 15px var(--sf); }
   #yt:not(.cache) #yt-cache { display:none; }
-  #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
-  #toile.stylo { cursor:crosshair; }
-  #toile.main { cursor:grab; }
+  #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
+  #toile.sur-cam { cursor:grab; }
+  #toile.cam-glisse { cursor:grabbing; }
   #video { position:absolute; width:2px; height:2px; opacity:0; pointer-events:none; }
-  #piste { flex:1; min-width:120px; height:28px; }
-  #temps { font:600 14px var(--sf); font-variant-numeric:tabular-nums; letter-spacing:0; color:var(--t2); min-width:88px; text-align:center; }
+  #piste { flex:1; min-width:0; height:28px; }
+  /* Les couleurs : les deux dernières utilisées, et un rond qui ouvre la palette (Alexis, 04/12) */
+  #pinceau { position:relative; }
   .couleur { width:44px; padding:0 !important; }
   .couleur .dot { width:22px; height:22px; border-radius:50%; display:block; box-shadow:inset 0 0 0 1px var(--sep); }
   .couleur.on { background:none !important; }
   .couleur.on .dot { box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--t1); }
-  #rec { background:var(--red); color:#fff; box-shadow:none; height:52px; padding:0 20px; font-size:17px; }
+  #b-palette .dot { background:conic-gradient(#A26BFF, #F5B53D, #30D158, #FF453A, #fff, #A26BFF); }
+  #palette { position:absolute; top:calc(100% + 8px); left:0; z-index:6; display:flex; gap:2px; padding:4px; border-radius:99px;
+    background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:inset 0 0 0 1px var(--edge), 0 10px 30px rgba(0,0,0,.5); }
+  #palette button { background:none; box-shadow:none; }
+  #rec { background:var(--red); color:#fff; box-shadow:none; height:52px; padding:0 22px; font-size:17px; }
   #rec.encours { background:var(--red-soft); color:var(--red-t); }
   .point { width:10px; height:10px; border-radius:50%; background:currentColor; }
   #rec.encours .point { border-radius:2px; animation:pulse 1.2s ease-in-out infinite; }
@@ -129,7 +147,7 @@
     text-align:center; pointer-events:none; }
 
   /* Le son : une ligne de la barre du bas, jamais sur la vidéo (un lien YouTube s'enregistre en filmant l'onglet) */
-  #mix { flex-basis:100%; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:10px 16px;
+  #mix { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:10px 16px;
     border-radius:26px; background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); }
   .curseur { flex:1; min-width:220px; display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:4px 10px; }
   .curseur label { font:600 13px var(--sf); letter-spacing:0; color:var(--t2); white-space:nowrap; }
@@ -146,10 +164,11 @@
   #resultat h1 { margin:6px 0 4px; }
   #apercu { width:100%; max-height:55vh; background:var(--surface); border-radius:26px; }
   .reseaux { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
-  .reseaux a { color:var(--t1); background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); border-radius:99px;
-    padding:0 14px; height:36px; display:inline-flex; align-items:center; text-decoration:none; font:600 15px var(--sf); }
+  .reseaux button { height:40px; padding:0 16px; }
   button.plain { background:none; box-shadow:none; color:var(--acc-t); }
-  @media (max-width:700px) { .txt, #haut .marque { display:none; } #temps { min-width:0; } }
+  @media (max-width:1100px) { #haut { grid-template-columns:auto auto 1fr; } #zreset span { display:none; } #zreset { width:44px; padding:0; } }
+  @media (max-width:820px) { #haut .marque { display:none; } }
+  @media (max-width:600px) { #rec-txt { display:none; } #rec { padding:0 18px; } #f-paysage, #f-vertical { padding:0 10px; } }
 </style>
 </head>
 <body>
@@ -175,33 +194,33 @@
 <!-- ═══════════ Studio ═══════════ -->
 <section id="studio" class="hidden">
   <div id="haut">
+   <div class="g">
     <div class="groupe">
       <button class="rond" id="retour" title="Autre vidéo" aria-label="Autre vidéo"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
     </div>
     <span class="marque petite"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
+   </div>
     <div class="groupe">
       <button id="f-vertical" data-t="vertical">Vertical</button>
       <button id="f-paysage" data-t="paysage">Paysage</button>
     </div>
-    <div class="sep"></div>
-    <div class="groupe">
-      <button class="rond" id="stylo" title="Dessiner (D)" aria-label="Dessiner"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
-      <button class="rond" id="main" title="Déplacer (H)" aria-label="Déplacer"><svg class="ico" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8"/><path d="M18 8a2 2 0 014 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 012.8-2.8L7 15"/></svg></button>
-      <span class="trait"></span>
-      <span class="groupe-int" id="couleurs" style="display:contents"></span>
+   <div class="d">
+    <div class="groupe hidden" id="g-zoom">
+      <button id="zreset" title="Taille d'origine (0)"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect class="solid" x="9" y="9" width="6" height="6" rx="1.5"/></svg><span data-t="origine">Taille d'origine</span></button>
+    </div>
+    <div class="groupe" id="pinceau">
+      <span id="couleurs" style="display:contents"></span>
+      <button class="couleur" id="b-palette" title="Toutes les couleurs" aria-label="Toutes les couleurs" aria-expanded="false"><span class="dot"></span></button>
+      <div id="palette" class="hidden"></div>
       <span class="trait"></span>
       <button class="rond" id="annuler" title="Annuler le dernier trait (⌘Z)" aria-label="Annuler"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></svg></button>
       <button class="rond" id="effacer" title="Tout effacer" aria-label="Tout effacer"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
     </div>
     <div class="groupe">
-      <button class="rond" id="zmoins" title="Dézoomer (−)" aria-label="Dézoomer"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
-      <button class="rond" id="zplus" title="Zoomer (+)" aria-label="Zoomer"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button>
-      <button id="zreset" title="Taille d'origine (0)">1:1</button>
-    </div>
-    <div class="groupe">
       <button class="rond" id="cam" title="Caméra" aria-label="Caméra"><svg class="ico" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
       <button class="rond" id="plein" title="Plein écran" aria-label="Plein écran"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3"/></svg></button>
     </div>
+   </div>
   </div>
 
   <div id="zone">
@@ -230,19 +249,21 @@
       </div>
       <div class="astuce" data-t="astuceMix">Les deux réglages s'appliquent aussi pendant l'enregistrement. Si la musique couvre ta voix, monte ta voix ou baisse la vidéo.</div>
     </div>
-    <div class="groupe">
-      <button id="moins5" title="−5 s (←)">−5s</button>
-      <button class="rond" id="lecture" title="Lecture / pause (espace)" aria-label="Lecture"></button>
-      <button id="plus5" title="+5 s (→)">+5s</button>
-      <button id="vitesse" title="Vitesse">1×</button>
+    <div id="frise"><span id="t-cur">0:00</span><input type="range" id="piste" min="0" max="1" step="0.01" value="0"><span id="t-fin">0:00</span></div>
+    <div id="commandes">
+      <div class="groupe">
+        <button class="rond" id="moins5" title="−5 s (←)" aria-label="−5 s"><svg class="ico" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 102.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/><text x="12.5" y="15.6" font-size="8.5" font-weight="700" text-anchor="middle" class="solid" font-family="-apple-system,system-ui,sans-serif">5</text></svg></button>
+        <button class="rond" id="lecture" title="Lecture / pause (espace)" aria-label="Lecture"></button>
+        <button class="rond" id="plus5" title="+5 s (→)" aria-label="+5 s"><svg class="ico" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 11-2.5-6l2.5 2.5"/><path d="M20.5 3.5v5h-5"/><text x="11.5" y="15.6" font-size="8.5" font-weight="700" text-anchor="middle" class="solid" font-family="-apple-system,system-ui,sans-serif">5</text></svg></button>
+        <span class="trait"></span>
+        <button id="vitesse" title="Vitesse">1×</button>
+      </div>
+      <button id="rec"><span class="point"></span><span id="rec-txt" data-t="enregistrer">Enregistrer</span><span id="chrono" class="hidden"></span></button>
+      <div class="groupe d">
+        <button class="rond" id="muet" title="Couper le son de la vidéo (M)" aria-label="Son de la vidéo"></button>
+        <button class="rond" id="b-mix" title="Volume : ta voix et la vidéo" aria-label="Volume"><svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+      </div>
     </div>
-    <input type="range" id="piste" min="0" max="1" step="0.01" value="0">
-    <span id="temps">0:00 / 0:00</span>
-    <div class="groupe">
-      <button class="rond" id="muet" title="Couper le son de la vidéo (M)" aria-label="Son de la vidéo"></button>
-      <button class="rond" id="b-mix" title="Volume : ta voix et la vidéo" aria-label="Volume"><svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
-    </div>
-    <button id="rec"><span class="point"></span><span id="rec-txt" data-t="enregistrer">Enregistrer</span><span id="chrono" class="hidden"></span></button>
   </div>
 </section>
 
@@ -256,11 +277,12 @@
     <button class="gros" id="telecharger" data-t="telecharger">Télécharger</button>
     <p class="petit" id="note-format"></p>
     <div class="reseaux">
-      <a href="https://www.instagram.com/" target="_blank" rel="noopener">Instagram</a>
-      <a href="https://www.tiktok.com/upload" target="_blank" rel="noopener">TikTok</a>
-      <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube</a>
-      <a href="https://www.facebook.com/" target="_blank" rel="noopener">Facebook</a>
+      <button data-url="https://www.instagram.com/">Instagram</button>
+      <button data-url="https://www.tiktok.com/upload">TikTok</button>
+      <button data-url="https://www.youtube.com/upload">YouTube</button>
+      <button data-url="https://www.facebook.com/">Facebook</button>
     </div>
+    <p class="petit" id="note-reseau"></p>
     <button class="gros plain" id="refaire" data-t="refaire">Revenir à la vidéo</button>
   </div>
 </section>
@@ -275,7 +297,7 @@ const T = FR ? {} : {
   prive: 'Nothing is uploaded: the video and the recording stay on your device.',
   paysage: 'Landscape', vertical: 'Vertical', enregistrer: 'Record', terminer: 'Stop',
   pret: 'Your video is ready', partager: 'Share', telecharger: 'Download', refaire: 'Back to the video',
-  taVoix: 'Your voice', chargement: 'Loading…', sonVideo: 'Video sound',
+  taVoix: 'Your voice', chargement: 'Loading…', sonVideo: 'Video sound', origine: 'Original size',
   astuceMix: 'Both settings also apply while recording. If the music drowns out your voice, turn your voice up or the video down.',
 };
 const M = {
@@ -290,6 +312,9 @@ const M = {
   sonCoupe: FR ? 'Son de la vidéo coupé' : 'Video sound off',
   sonRemis: FR ? 'Son de la vidéo remis' : 'Video sound on',
   dessinEfface: FR ? 'Les dessins s\'effacent quand la vidéo repart.' : 'Drawings clear when the video plays again.',
+  gestes: FR ? 'Un doigt dessine. Deux doigts zooment et déplacent l\'image. Ta caméra se déplace en la faisant glisser.' : 'One finger draws. Two fingers zoom and move the picture. Drag your camera to move it.',
+  reseauPartage: r => FR ? `Choisis ${r} dans la liste : la vidéo s'ouvre directement dans ${r}, prête à publier.` : `Pick ${r} in the list: the video opens straight in ${r}, ready to post.`,
+  reseauTelecharge: r => FR ? `La vidéo est téléchargée. Sur ${r}, crée une publication et choisis-la dans tes téléchargements.` : `The video is downloaded. On ${r}, create a post and pick it from your downloads.`,
 };
 document.querySelectorAll('[data-t]').forEach(el => { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
 if (!FR) document.documentElement.lang = 'en';
@@ -301,7 +326,9 @@ const ICONE_PLAY = '<svg class="ico" viewBox="0 0 24 24"><path class="solid" d="
 const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="solid" x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
 const ICONE_SON = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>';
 const ICONE_MUET = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>';
-const COULEURS = ['#FFD970', '#FF453A', '#30D158', '#5C7CFF', '#FFFFFF'];   // jaune = le trait du prof dans l'app (--draw), bleu = l'accent
+// Violet d'abord, puis le Maize de la charte, vert, rouge, blanc, noir (Alexis, 04/12)
+const COULEURS = [['#A26BFF', 'Violet'], ['#F5B53D', 'Maize'], ['#30D158', FR ? 'Vert' : 'Green'], ['#FF453A', FR ? 'Rouge' : 'Red'],
+  ['#FFFFFF', FR ? 'Blanc' : 'White'], ['#000000', FR ? 'Noir' : 'Black']];
 const VITESSES = [1, 0.5, 0.25];
 
 /* ───────────── État ───────────── */
@@ -310,8 +337,9 @@ const S = {
   format: 'vertical',    // 'vertical' 1080×1920 par défaut (Alexis, 04/12) | 'paysage' 1920×1080
   W: 1080, H: 1920,
   z: 1, px: 0, py: 0,    // zoom et décalage, en pixels de la toile
-  traits: [], trait: null, outil: 'stylo', couleur: COULEURS[0],
+  traits: [], trait: null, couleurs: [COULEURS[0][0], COULEURS[1][0]],   // la couleur du stylo, puis celle d'avant
   camOn: true, camFlux: null, camVideo: null,
+  camFx: 1, camFy: 1,    // place de la caméra dans l'espace libre : 0 = à gauche / en haut, 1 = à droite / en bas
   rec: null, recDebut: 0, morceaux: [], fichierSortie: null,
   vitesse: 0,
 };
@@ -398,6 +426,7 @@ function ouvrirStudio() {
   appliquerFormat(S.format);
   allumerCamera();
   if (S.mode === 'yt' && !navigator.mediaDevices?.getDisplayMedia) montrerInfo(M.ytIpad, 8000);
+  else setTimeout(() => montrerInfo(M.gestes, 5000), 600);
 }
 $('retour').onclick = () => { if (S.rec) return; location.reload(); };
 
@@ -539,7 +568,7 @@ function majPiste() {
   const p = $('piste');
   if (+p.max !== d && d) p.max = d;
   if (!glisse) p.value = t;
-  $('temps').textContent = mmss(t) + ' / ' + mmss(d);
+  $('t-cur').textContent = mmss(t); $('t-fin').textContent = mmss(d);
   // YouTube : on s'arrête juste avant la fin, sinon son écran « revoir » couvre la dernière image
   if (S.mode === 'yt' && ytPret && !amorce && d && t >= d - 0.7 && yt.getPlayerState() === 1) yt.pauseVideo();
 }
@@ -560,54 +589,84 @@ function zoomer(z2, X = S.W / 2, Y = S.H / 2) {
   borner(); majYt();
 }
 function zoomReset() { S.z = 1; S.px = 0; S.py = 0; majYt(); }
-function majYt() { $('yt').style.transform = `translate(${S.px / S.W * 100}%, ${S.py / S.H * 100}%) scale(${S.z})`; }
-$('zplus').onclick = () => zoomer(S.z * 1.5);
-$('zmoins').onclick = () => zoomer(S.z / 1.5);
+// Plus de boutons de zoom (Alexis, 04/12 : « avec les doigts ») ; « Taille d'origine » n'apparaît que si l'image est zoomée
+function majYt() {
+  $('yt').style.transform = `translate(${S.px / S.W * 100}%, ${S.py / S.H * 100}%) scale(${S.z})`;
+  $('g-zoom').classList.toggle('hidden', S.z < 1.01);
+}
 $('zreset').onclick = zoomReset;
 
-/* ───────────── Outils de dessin ───────────── */
-COULEURS.forEach(c => {
+/* ───────────── Couleurs ─────────────
+   Deux ronds : la couleur du stylo et celle d'avant. Le troisième ouvre la palette ; une couleur choisie remplace
+   la plus ancienne des deux, et la palette se referme (Alexis, 04/12). */
+function rondCouleur(c, nom) {
   const b = document.createElement('button');
-  b.className = 'couleur'; b.innerHTML = `<span class="dot" style="background:${c}"></span>`; b.setAttribute('aria-label', c);
-  b.onclick = () => { S.couleur = c; choisirOutil('stylo'); majCouleurs(); };
-  $('couleurs').appendChild(b);
-});
-function majCouleurs() { [...$('couleurs').children].forEach((b, i) => b.classList.toggle('on', COULEURS[i] === S.couleur)); }
-function choisirOutil(o) {
-  S.outil = o;
-  $('stylo').classList.toggle('on', o === 'stylo'); $('main').classList.toggle('on', o === 'main');
-  toile.className = o;
+  b.className = 'couleur'; b.innerHTML = `<span class="dot" style="background:${c}"></span>`;
+  b.title = nom; b.setAttribute('aria-label', nom);
+  b.onclick = e => { e.stopPropagation(); choisirCouleur(c); };
+  return b;
 }
-$('stylo').onclick = () => choisirOutil('stylo');
-$('main').onclick = () => choisirOutil('main');
+const nomCouleur = c => (COULEURS.find(x => x[0] === c) || [c, c])[1];
+function choisirCouleur(c) {
+  const [a, b] = S.couleurs;
+  S.couleurs = c === a ? [a, b] : c === b ? [b, a] : [c, a];
+  fermerPalette(); majCouleurs();
+}
+function majCouleurs() {
+  $('couleurs').replaceChildren(...S.couleurs.map(c => rondCouleur(c, nomCouleur(c))));
+  $('couleurs').firstChild.classList.add('on');
+  $('palette').replaceChildren(...COULEURS.map(([c, n]) => { const b = rondCouleur(c, n); b.classList.toggle('on', c === S.couleurs[0]); return b; }));
+}
+function fermerPalette() { $('palette').classList.add('hidden'); $('b-palette').setAttribute('aria-expanded', 'false'); }
+$('b-palette').onclick = e => {
+  e.stopPropagation();
+  const ouvrir = $('palette').classList.contains('hidden');
+  $('palette').classList.toggle('hidden', !ouvrir); $('b-palette').setAttribute('aria-expanded', String(ouvrir));
+};
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#pinceau')) fermerPalette(); });
 $('annuler').onclick = () => S.traits.pop();
 $('effacer').onclick = () => { S.traits = []; };
-majCouleurs(); choisirOutil('stylo');
+majCouleurs();
 
-/* Pointeurs : un doigt dessine (ou déplace), deux doigts zooment ; la molette zoome sous le pointeur */
+/* ───────────── Gestes (Alexis, 04/12) ─────────────
+   Un doigt (ou la souris) dessine ; deux doigts zooment et déplacent l'image en même temps ; un doigt posé sur la caméra
+   la fait glisser. Au doigt, le trait ne commence qu'après quelques pixels : un second doigt posé juste après
+   déclenche le zoom sans laisser de point ni mettre la vidéo en pause. Trackpad : pincer zoome, glisser à deux doigts
+   déplace ; molette de souris : zoom sous le pointeur. */
 const doigts = new Map();
-let pince = null, glisser = null, avertiDessin = false;
+let pince = null, enAttente = null, camGlisse = null, avertiDessin = false;
 function posToile(e) { const r = toile.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S.W, (e.clientY - r.top) / r.height * S.H]; }
+function commencerTrait(X, Y) {
+  if (!L.enPause()) { L.pause(); setTimeout(majBoutonLecture, 60); }
+  S.trait = { c: S.couleurs[0], w: 9 / S.z, p: [versVideo(X, Y)] }; S.traits.push(S.trait);
+  if (!avertiDessin) { avertiDessin = true; montrerInfo(M.dessinEfface, 3500); }
+}
+function surCamera(X, Y) {
+  const c = rectCamera(); if (!c) return false;
+  return X >= c.x && X <= c.x + c.w && Y >= c.y && Y <= c.y + c.ht;
+}
 toile.addEventListener('pointerdown', e => {
-  toile.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  try { toile.setPointerCapture(e.pointerId); } catch (_) {}
   doigts.set(e.pointerId, posToile(e));
   if (doigts.size === 2) {
     if (S.trait) { S.trait = null; S.traits.pop(); }
+    enAttente = null; camGlisse = null;
     const [a, b] = [...doigts.values()];
     pince = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: S.z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], px: S.px, py: S.py };
-    glisser = null; return;
+    return;
   }
   if (doigts.size > 2) return;
   const [X, Y] = posToile(e);
-  if (S.outil === 'stylo') {
-    if (!L.enPause()) { L.pause(); setTimeout(majBoutonLecture, 60); }
-    const [x, y] = versVideo(X, Y);
-    S.trait = { c: S.couleur, w: 9 / S.z, p: [[x, y]] }; S.traits.push(S.trait);
-    if (!avertiDessin) { avertiDessin = true; montrerInfo(M.dessinEfface, 3500); }
-  } else glisser = { X, Y, px: S.px, py: S.py };
+  if (surCamera(X, Y)) { const c = rectCamera(); camGlisse = { X, Y, x: c.x, y: c.y }; toile.classList.add('cam-glisse'); return; }
+  if (e.pointerType === 'mouse') commencerTrait(X, Y);
+  else enAttente = { X, Y, cx: e.clientX, cy: e.clientY };
 });
 toile.addEventListener('pointermove', e => {
-  if (!doigts.has(e.pointerId)) return;
+  if (!doigts.has(e.pointerId)) {
+    if (e.pointerType === 'mouse') { const [X, Y] = posToile(e); toile.classList.toggle('sur-cam', surCamera(X, Y)); }
+    return;
+  }
   doigts.set(e.pointerId, posToile(e));
   if (pince && doigts.size >= 2) {
     const [a, b] = [...doigts.values()];
@@ -617,20 +676,28 @@ toile.addEventListener('pointermove', e => {
     return;
   }
   const [X, Y] = posToile(e);
+  if (camGlisse) { placerCamera(camGlisse.x + X - camGlisse.X, camGlisse.y + Y - camGlisse.Y); return; }
+  if (enAttente && Math.hypot(e.clientX - enAttente.cx, e.clientY - enAttente.cy) > 6) { commencerTrait(enAttente.X, enAttente.Y); enAttente = null; }
   if (S.trait) S.trait.p.push(versVideo(X, Y));
-  else if (glisser) { S.px = glisser.px + X - glisser.X; S.py = glisser.py + Y - glisser.Y; borner(); majYt(); }
 });
 function lever(e) {
+  if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
+  if (enAttente && e.type === 'pointerup' && doigts.size === 0) commencerTrait(enAttente.X, enAttente.Y);   // un toucher bref : un point
+  enAttente = null;
   if (doigts.size < 2) pince = null;
-  if (doigts.size === 0) { S.trait = null; glisser = null; }
+  if (doigts.size === 0) { S.trait = null; camGlisse = null; toile.classList.remove('cam-glisse'); }
 }
 toile.addEventListener('pointerup', lever);
 toile.addEventListener('pointercancel', lever);
 toile.addEventListener('wheel', e => {
   e.preventDefault();
+  const r = toile.getBoundingClientRect(), k = S.W / r.width;
   const [X, Y] = posToile(e);
-  zoomer(S.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), X, Y);
+  const molette = e.deltaMode === 1 || (!e.deltaX && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+  if (e.ctrlKey) zoomer(S.z * Math.exp(-e.deltaY * 0.01), X, Y);               // pincer sur le trackpad
+  else if (molette) zoomer(S.z * Math.exp(-e.deltaY * 0.002), X, Y);           // molette de souris
+  else { S.px -= e.deltaX * k; S.py -= e.deltaY * k; borner(); majYt(); }      // deux doigts sur le trackpad : déplacer
 }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());   // Safari : pas de zoom de la page
 
@@ -646,9 +713,8 @@ addEventListener('keydown', e => {
   else if (k === '+' || k === '=') zoomer(S.z * 1.5);
   else if (k === '-') zoomer(S.z / 1.5);
   else if (k === '0') zoomReset();
-  else if (k === 'd' || k === 'D') choisirOutil('stylo');
   else if (k === 'm' || k === 'M') basculerSon();
-  else if (k === 'h' || k === 'H') choisirOutil('main');
+  else if (k === 'Escape') fermerPalette();
   else if (k === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); S.traits.pop(); }
 });
 
@@ -669,7 +735,7 @@ function peindre() {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const t of S.traits) {
     ctx.strokeStyle = t.c; ctx.lineWidth = t.w;
-    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4 / S.z;
+    ctx.shadowColor = t.c === '#000000' ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4 / S.z;
     ctx.beginPath();
     t.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     if (t.p.length === 1) ctx.lineTo(t.p[0][0] + 0.01, t.p[0][1]);
@@ -677,25 +743,51 @@ function peindre() {
   }
   ctx.shadowBlur = 0;
 
-  // La caméra du coach, en bas à droite, hors zoom, en miroir
+  // La caméra du coach, hors zoom, en miroir, dans la bulle du logo Eoki
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const cv = S.camVideo;
-  if (S.camOn && cv && cv.videoWidth) {
-    const vertical = H > W;
-    const w = Math.round(W * (vertical ? 0.42 : 0.26)), h = Math.round(w * 3 / 4);
-    const m = Math.round(Math.min(W, H) * 0.03), x = W - w - m, y = H - h - m, r = 24;
-    const k = Math.max(w / cv.videoWidth, h / cv.videoHeight);
-    const sw = w / k, sh = h / k, sx = (cv.videoWidth - sw) / 2, sy = (cv.videoHeight - sh) / 2;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 20;
-    arrondi(x, y, w, h, r); ctx.fillStyle = '#000'; ctx.fill();
-    ctx.shadowBlur = 0; ctx.clip();
-    ctx.translate(x + w, y); ctx.scale(-1, 1);
-    ctx.drawImage(cv, sx, sy, sw, sh, 0, 0, w, h);
-    ctx.restore();
-    arrondi(x, y, w, h, r); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
-  }
+  peindreCamera();
   peindreMarque(W, H);
+}
+
+/* La caméra dans la bulle d'Eoki (Alexis, 04/12 : « un truc perso de l'app, pas le cadre de tout le monde ») : la forme
+   du logo, liseré et queue en Luminous Blue, le coach qui parle dedans. La queue regarde vers l'extérieur de l'image :
+   la bulle se retourne quand on la glisse sur la moitié gauche. On la place où l'on veut, à tout moment, même pendant
+   l'enregistrement ; sa place (en part de l'espace libre) tient quand on change de format. */
+// La bulle du logo, sans ses deux petits segments verticaux (V68, V70) qui laissaient un ergot dans le liseré
+const BULLE = new Path2D('M66 16H94C132.88 16 148 31.12 148 69C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 69C12 31.12 27.12 16 66 16Z');
+function rectCamera() {
+  const cv = S.camVideo;
+  if (!(S.camOn && cv && cv.videoWidth)) return null;
+  const W = S.W, H = S.H;
+  const w = Math.round(W * (H > W ? 0.42 : 0.26)), h = Math.round(w * 106 / 136), ht = Math.round(h * 134 / 106);
+  const m = Math.round(Math.min(W, H) * 0.03), lx = W - w - 2 * m, ly = H - ht - 2 * m;
+  const x = m + S.camFx * lx, y = m + S.camFy * ly;
+  return { x, y, w, h, ht, m, lx, ly, gauche: x + w / 2 < W / 2 };
+}
+function placerCamera(x, y) {
+  const c = rectCamera(); if (!c) return;
+  S.camFx = Math.max(0, Math.min(1, (x - c.m) / c.lx));
+  S.camFy = Math.max(0, Math.min(1, (y - c.m) / c.ly));
+}
+function peindreCamera() {
+  const c = rectCamera(); if (!c) return;
+  const cv = S.camVideo, { x, y, w, h } = c;
+  const sx = w / 136, sy = h / 106;
+  const mat = c.gauche ? new DOMMatrix().translate(x + w, y).scale(-sx, sy).translate(-12, -16)
+                       : new DOMMatrix().translate(x, y).scale(sx, sy).translate(-12, -16);
+  const p = new Path2D(); p.addPath(BULLE, mat);
+  const k = Math.max(w / cv.videoWidth, h / cv.videoHeight);
+  const sw = w / k, sh = h / k, vx = (cv.videoWidth - sw) / 2, vy = (cv.videoHeight - sh) / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#4D6BFF'; ctx.fill(p);
+  ctx.shadowColor = 'transparent'; ctx.clip(p);
+  ctx.translate(x + w, y); ctx.scale(-1, 1);
+  ctx.drawImage(cv, vx, vy, sw, sh, 0, 0, w, h);
+  ctx.restore();
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(6, Math.round(w * 0.024)); ctx.strokeStyle = '#4D6BFF'; ctx.stroke(p);
+  ctx.restore();
 }
 /* La marque, en haut à gauche de la vidéo enregistrée : la bulle et le nom « eoki » (Alexis, 04/12 : « travailler l'image
    de marque »). Peinte dans la toile, donc présente avec un fichier comme avec YouTube (l'onglet filmé inclut la toile). */
@@ -715,10 +807,6 @@ function peindreMarque(W, H) {
   ctx.drawImage(bulle, m, m, wb, h);
   ctx.drawImage(nom, m + wb + h * 0.12, m + (h - hn) / 2 + h * 0.04, wn, hn);
   ctx.restore();
-}
-function arrondi(x, y, w, h, r) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 function boucle() {
   if (S.mode) { peindre(); majPiste(); majNiveaux(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
@@ -808,6 +896,21 @@ $('telecharger').onclick = () => {
 $('partager').onclick = async () => {
   try { await navigator.share({ files: [S.fichierSortie], title: 'Eoki Tools' }); } catch (e) {}
 };
+/* Les réseaux (Alexis, 04/12 : « le bouton Instagram ne fait qu'ouvrir Insta ? »). Aucune page web ne peut déposer une vidéo
+   dans les brouillons d'Instagram ou de TikTok. Le plus proche : sur iPhone, iPad et Android, le bouton ouvre la feuille
+   de partage avec la vidéo ; on y touche le réseau et la vidéo arrive dans son éditeur, prête à publier. Sur ordinateur,
+   la vidéo se télécharge et la page d'envoi du réseau s'ouvre. */
+document.querySelectorAll('.reseaux button').forEach(b => b.onclick = async () => {
+  const r = b.textContent, f = S.fichierSortie;
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    $('note-reseau').textContent = M.reseauPartage(r);
+    try { await navigator.share({ files: [f] }); } catch (e) {}
+    return;
+  }
+  $('telecharger').click();
+  $('note-reseau').textContent = M.reseauTelecharge(r);
+  window.open(b.dataset.url, '_blank', 'noopener');
+});
 $('refaire').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); };
 
 /* ───────────── Messages ───────────── */
