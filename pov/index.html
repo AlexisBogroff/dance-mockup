@@ -97,6 +97,14 @@
     box-shadow:0 0 0 1px var(--edge); }
   #yt { position:absolute; inset:0; transform-origin:50% 50%; }
   #yt iframe, #yt > div { width:100%; height:100%; border:0; pointer-events:none; }
+  /* Le lecteur dépasse le cadre en haut et en bas : le titre et « partager » de YouTube tombent hors
+     de l'image (la vidéo, calée sur la largeur, ne bouge pas) */
+  #yt iframe { position:absolute; left:0; top:-72px; height:calc(100% + 144px); }
+  /* Rien de YouTube sur l'image (Alexis, 04/12) : son écran de départ (gros bouton rouge, titre,
+     « Regarder sur YouTube ») et sa fin (vidéos suggérées) restent sous un cache noir */
+  #yt-cache { position:absolute; inset:0; background:#000; display:flex; align-items:center; justify-content:center;
+    color:var(--t3); font:600 15px var(--sf); }
+  #yt:not(.cache) #yt-cache { display:none; }
   #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
   #toile.stylo { cursor:crosshair; }
   #toile.main { cursor:grab; }
@@ -198,7 +206,7 @@
 
   <div id="zone">
     <div id="scene">
-      <div id="yt" class="hidden"><div id="yt-lecteur"></div></div>
+      <div id="yt" class="hidden cache"><div id="yt-lecteur"></div><div id="yt-cache" data-t="chargement">Chargement…</div></div>
       <canvas id="toile" class="stylo"></canvas>
       <div id="decompte" class="hidden"></div>
       <div id="info" class="hidden"></div>
@@ -267,7 +275,7 @@ const T = FR ? {} : {
   prive: 'Nothing is uploaded: the video and the recording stay on your device.',
   paysage: 'Landscape', vertical: 'Vertical', enregistrer: 'Record', terminer: 'Stop',
   pret: 'Your video is ready', partager: 'Share', telecharger: 'Download', refaire: 'Back to the video',
-  taVoix: 'Your voice', sonVideo: 'Video sound',
+  taVoix: 'Your voice', chargement: 'Loading…', sonVideo: 'Video sound',
   astuceMix: 'Both settings also apply while recording. If the music drowns out your voice, turn your voice up or the video down.',
 };
 const M = {
@@ -348,9 +356,15 @@ function chargerYoutube() {
       videoId: id, width: '100%', height: '100%',
       playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
       events: {
-        onReady: () => { ytPret = true; majSon(); },
-        onError: () => { montrerInfo(M.ytErreur, 8000); },
-        onStateChange: e => { if (e.data === 1) S.traits = []; majBoutonLecture(); },
+        onReady: () => { ytPret = true; amorcerYt(); },
+        onError: () => { finAmorce(); montrerInfo(M.ytErreur, 8000); },
+        onStateChange: e => {
+          if (amorce && e.data === 1 && !amorceJoue) { amorceJoue = setTimeout(() => { yt.pauseVideo(); yt.seekTo(0, true); setTimeout(finAmorce, 500); }, 4000); return; }
+          if (amorce) return;
+          $('yt').classList.toggle('cache', e.data === 0);   // arrivée à la fin malgré tout : le cache plutôt que l'écran « revoir »
+          if (e.data === 1) S.traits = [];
+          majBoutonLecture();
+        },
       },
     });
     ouvrirStudio();
@@ -360,6 +374,20 @@ function chargerYoutube() {
     window.onYouTubeIframeAPIReady = creer;
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
   }
+}
+
+/* YouTube pose son gros bouton, son titre et « partager » sur l'image tant que la vidéo n'a jamais joué,
+   et encore si on la met en pause dans ses ~3 premières secondes de lecture (mesuré le 04/12). On la fait
+   donc jouer 4 s, muette, sous le cache noir, puis on la remet au début en pause : ensuite, chaque pause
+   laisse l'image nue. Si le navigateur refuse de la lancer, le cache part au bout de 12 s. */
+let amorce = false, amorceJoue = 0, amorceMinuteur = 0;
+function amorcerYt() {
+  amorce = true; yt.mute(); yt.playVideo();
+  amorceMinuteur = setTimeout(finAmorce, 12000);
+}
+function finAmorce() {
+  clearTimeout(amorceMinuteur); clearTimeout(amorceJoue); amorce = false;
+  $('yt').classList.remove('cache'); $('yt-cache').textContent = ''; majSon(); majBoutonLecture();
 }
 
 /* ───────────── Studio ───────────── */
@@ -512,6 +540,8 @@ function majPiste() {
   if (+p.max !== d && d) p.max = d;
   if (!glisse) p.value = t;
   $('temps').textContent = mmss(t) + ' / ' + mmss(d);
+  // YouTube : on s'arrête juste avant la fin, sinon son écran « revoir » couvre la dernière image
+  if (S.mode === 'yt' && ytPret && !amorce && d && t >= d - 0.7 && yt.getPlayerState() === 1) yt.pauseVideo();
 }
 
 /* ───────────── Zoom ─────────────
