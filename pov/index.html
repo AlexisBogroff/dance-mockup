@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
-<title>Analyse POV</title>
+<title>Eoki Tools · Analyse POV</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-8%20-6%20176%20146%22%3E%3Cg%20transform%3D%22translate%2810.249%20-1.17%29%20scale%280.872%29%22%3E%3Cpath%20fill%3D%22%234D6BFF%22%20d%3D%22M66%2016H94C132.88%2016%20148%2031.12%20148%2070V68C148%20106.88%20132.88%20122%2094%20122H124Q125%20138.8%20128%20150Q99.8%20137.4%2080%20122H66C27.12%20122%2012%20106.88%2012%2068V70C12%2031.12%2027.12%2016%2066%2016Z%22/%3E%3Cg%20transform%3D%22translate%2811.245%200%29%20skewX%28-9%29%22%3E%3Crect%20x%3D%2255.5%22%20y%3D%2250%22%20width%3D%2215%22%20height%3D%2242%22%20rx%3D%227.5%22%20fill%3D%22%23FFFFFF%22/%3E%3Crect%20x%3D%2289.5%22%20y%3D%2250%22%20width%3D%2215%22%20height%3D%2242%22%20rx%3D%227.5%22%20fill%3D%22%23FFFFFF%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <!--
-  Analyse POV (OPT-1604, Alexis le 04/12/2026) : le coach importe une vidéo de lui (fichier ou lien YouTube),
+  Eoki Tools · Analyse POV (OPT-1604, Alexis le 04/12/2026 ; 2e tour le 04/12 : vertical par défaut, son de la vidéo
+  coupable et volumes voix / vidéo réglables même pendant l'enregistrement, design et marque de l'app Eoki) : le coach importe une vidéo de lui (fichier ou lien YouTube),
   la commente face caméra (sa caméra en bas à droite), dessine, zoome, puis exporte et partage.
   Page seule, sans compte ni serveur : tout se passe dans le navigateur, rien n'est envoyé nulle part.
 
@@ -17,77 +19,129 @@
   - YouTube : la vidéo YouTube ne peut pas être peinte dans un canvas (autre origine) ; on enregistre donc
     l'onglet lui-même, recadré sur la scène (Chrome / Edge sur ordinateur).
 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap">
 <style>
-  :root { --bg:#000; --bar:rgba(28,28,30,.92); --fill:rgba(255,255,255,.12); --fill2:rgba(255,255,255,.2);
-    --t1:#fff; --t2:rgba(235,235,245,.6); --rec:#FF3B30; --acc:#0A84FF;
-    --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; }
+  /* Le design de l'app Eoki, en sombre (feedback/app/globals.css, thème sombre) : fond noir, verre clair sur les commandes,
+     une seule couleur d'accent (#3D5CFF), boutons en pilule, cibles de 44 px, icônes au trait, titres en Bricolage Grotesque. */
+  :root { color-scheme:dark;
+    --bg:#000; --surface:#141416; --pane:rgba(255,255,255,.10); --pane-strong:rgba(255,255,255,.16);
+    --edge:rgba(255,255,255,.12); --sep:rgba(255,255,255,.2); --glass:rgba(30,30,32,.55);
+    --t1:#fff; --t2:rgba(235,235,245,.74); --t3:rgba(235,235,245,.4);
+    --acc:#3D5CFF; --acc-ink:#fff; --acc-soft:rgba(61,92,255,.24); --acc-t:#5C7CFF;
+    --red:#FF3B30; --red-t:#FF6961; --red-soft:rgba(255,69,58,.18);
+    --spring:cubic-bezier(.3,1.3,.5,1);
+    --sf:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --sfd:"Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--t1); font:400 16px/1.3 var(--sf);
-    letter-spacing:-.01em; overflow:hidden; -webkit-user-select:none; user-select:none; }
-  button { font:inherit; color:inherit; border:0; background:var(--fill); border-radius:12px; height:44px;
-    min-width:44px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
-    cursor:pointer; touch-action:manipulation; }
-  button:hover { background:var(--fill2); }
-  button:disabled { opacity:.35; cursor:default; }
-  button.on { background:#fff; color:#000; }
-  button svg { width:22px; height:22px; flex:none; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--t1); font:400 17px/1.3 var(--sf);
+    letter-spacing:-.022em; overflow:hidden; -webkit-font-smoothing:antialiased; -webkit-user-select:none; user-select:none; }
+  button { font:600 15px var(--sf); letter-spacing:-.01em; color:var(--t1); border:0; background:var(--pane); border-radius:99px;
+    height:44px; min-width:44px; padding:0 16px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    cursor:pointer; touch-action:manipulation; position:relative; box-shadow:inset 0 0 0 1px var(--edge);
+    transition:transform .25s var(--spring), background .2s, opacity .2s; }
+  button:hover { background:var(--pane-strong); }
+  button:active:not(:disabled) { transform:scale(.96); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.on { background:var(--acc-soft); color:var(--acc-t); }
+  button.primary { background:var(--acc); color:var(--acc-ink); box-shadow:none; }
+  button.primary:hover { background:#5470FF; }
+  .ico { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ico .solid { fill:currentColor; stroke:none; }
   .hidden { display:none !important; }
+  input[type=range] { accent-color:var(--acc); }
+
+  /* La marque : la bulle, le nom dessiné, « Tools » */
+  .marque { display:inline-flex; align-items:center; gap:8px; font:700 24px/1 var(--sfd); white-space:nowrap; }
+  .marque-logo { width:40px; height:33px; flex:none; }
+  .nom-marque { height:.81em; width:auto; overflow:visible; }
+  .nom-marque-point { fill:var(--acc-t); }
+  .marque-tools { color:var(--t2); letter-spacing:-.02em; }
+  .marque.petite { font-size:17px; gap:6px; }
+  .marque.petite .marque-logo { width:28px; height:23px; }
 
   /* Accueil */
   #accueil { height:100%; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; }
-  .carte { width:100%; max-width:460px; display:flex; flex-direction:column; gap:14px; }
-  .carte h1 { font-size:30px; font-weight:700; margin:0; letter-spacing:-.03em; }
-  .carte p { margin:0; color:var(--t2); }
-  .gros { height:56px; font-weight:600; font-size:17px; border-radius:14px; }
-  .principal { background:#fff; color:#000; }
-  .principal:hover { background:#e5e5ea; }
-  .ou { text-align:center; color:var(--t2); font-size:14px; }
+  .carte { width:100%; max-width:460px; display:flex; flex-direction:column; gap:12px; }
+  .carte h1 { font:700 34px/41px var(--sfd); letter-spacing:-.012em; margin:14px 0 0; }
+  .carte p { margin:0 0 10px; color:var(--t2); font:400 17px/22px var(--sf); }
+  .gros { height:50px; width:100%; font-size:17px; padding:0 22px; }
+  .ou { text-align:center; color:var(--t3); font:600 13px var(--sf); letter-spacing:0; margin-top:4px; }
   .ligne { display:flex; gap:8px; }
-  input[type=url] { flex:1; min-width:0; height:56px; border-radius:14px; border:0; background:var(--fill);
-    color:var(--t1); font:inherit; padding:0 14px; -webkit-user-select:text; user-select:text; }
-  .erreur { color:#FF6961; font-size:14px; min-height:18px; }
-  .petit { font-size:13px; color:var(--t2); }
+  .ligne .gros { width:auto; }
+  input[type=url] { flex:1; min-width:0; height:52px; border-radius:14px; border:0; background:var(--pane);
+    box-shadow:inset 0 0 0 1px var(--edge); color:var(--t1); font:400 17px var(--sf); letter-spacing:-.022em; padding:0 16px;
+    -webkit-user-select:text; user-select:text; }
+  input[type=url]::placeholder { color:var(--t3); }
+  input[type=url]:focus { outline:none; box-shadow:0 0 0 2px var(--acc); }
+  .erreur { color:var(--red-t); font-size:15px; min-height:18px; }
+  .carte .petit { font-size:13px; line-height:18px; color:var(--t3); letter-spacing:0; }
 
   /* Studio */
   #studio { height:100%; display:flex; flex-direction:column; }
-  #haut, #bas { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px;
-    background:var(--bar); }
+  #haut, #bas { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; }
   #haut { padding-top:max(8px, env(safe-area-inset-top)); }
-  #bas { padding-bottom:max(8px, env(safe-area-inset-bottom)); }
-  .groupe { display:flex; gap:4px; align-items:center; }
+  #bas { padding-bottom:max(10px, env(safe-area-inset-bottom)); }
+  /* Une barre d'outils = une pilule de verre, ses boutons en ronds (.tools de l'app) */
+  .groupe { display:flex; gap:2px; align-items:center; padding:4px; border-radius:99px; background:var(--pane);
+    box-shadow:inset 0 0 0 1px var(--edge); }
+  .groupe button { background:none; box-shadow:none; min-width:44px; padding:0 10px; }
+  .groupe button.rond { width:44px; padding:0; }
+  .groupe button:hover { background:var(--pane); }
+  .groupe button.on { background:var(--acc-soft); color:var(--acc-t); }
+  .groupe .trait { width:1px; height:22px; margin:0 4px; background:var(--sep); }
   .sep { flex:1; }
-  #zone { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center;
-    overflow:hidden; }
-  #scene { position:relative; background:#000; overflow:hidden; touch-action:none; }
+  #zone { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #scene { position:relative; background:#000; overflow:hidden; touch-action:none; border-radius:14px;
+    box-shadow:0 0 0 1px var(--edge); }
   #yt { position:absolute; inset:0; transform-origin:50% 50%; }
   #yt iframe, #yt > div { width:100%; height:100%; border:0; pointer-events:none; }
   #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
   #toile.stylo { cursor:crosshair; }
   #toile.main { cursor:grab; }
   #video { position:absolute; width:2px; height:2px; opacity:0; pointer-events:none; }
-  #piste { flex:1; min-width:120px; accent-color:#fff; height:28px; }
-  #temps { font-variant-numeric:tabular-nums; font-size:13px; color:var(--t2); min-width:88px; text-align:center; }
-  .couleur { width:28px; height:28px; min-width:28px; padding:0; border-radius:50%; border:3px solid transparent; }
-  .couleur.on { border-color:#fff; box-shadow:0 0 0 2px #000 inset; }
-  #rec { background:var(--rec); color:#fff; font-weight:600; }
-  #rec.encours { background:#fff; color:var(--rec); }
+  #piste { flex:1; min-width:120px; height:28px; }
+  #temps { font:600 14px var(--sf); font-variant-numeric:tabular-nums; letter-spacing:0; color:var(--t2); min-width:88px; text-align:center; }
+  .couleur { width:44px; padding:0 !important; }
+  .couleur .dot { width:22px; height:22px; border-radius:50%; display:block; box-shadow:inset 0 0 0 1px var(--sep); }
+  .couleur.on { background:none !important; }
+  .couleur.on .dot { box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--t1); }
+  #rec { background:var(--red); color:#fff; box-shadow:none; height:52px; padding:0 20px; font-size:17px; }
+  #rec.encours { background:var(--red-soft); color:var(--red-t); }
   .point { width:10px; height:10px; border-radius:50%; background:currentColor; }
-  #rec.encours .point { border-radius:2px; }
+  #rec.encours .point { border-radius:2px; animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
   #chrono { font-variant-numeric:tabular-nums; }
   #decompte { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    font-size:160px; font-weight:700; pointer-events:none; text-shadow:0 4px 30px rgba(0,0,0,.6); }
-  #info { position:absolute; left:50%; top:12px; transform:translateX(-50%); background:rgba(0,0,0,.75);
-    padding:8px 14px; border-radius:10px; font-size:14px; max-width:90%; text-align:center; pointer-events:none; }
+    font:700 160px var(--sfd); pointer-events:none; text-shadow:0 4px 30px rgba(0,0,0,.6); }
+  #info { position:absolute; left:50%; top:12px; transform:translateX(-50%); background:var(--glass);
+    -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+    box-shadow:inset 0 0 0 1px var(--edge); padding:10px 16px; border-radius:20px; font-size:15px; max-width:90%;
+    text-align:center; pointer-events:none; }
+
+  /* Le son : une ligne de la barre du bas, jamais sur la vidéo (un lien YouTube s'enregistre en filmant l'onglet) */
+  #mix { flex-basis:100%; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:10px 16px;
+    border-radius:26px; background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); }
+  .curseur { flex:1; min-width:220px; display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:4px 10px; }
+  .curseur label { font:600 13px var(--sf); letter-spacing:0; color:var(--t2); white-space:nowrap; }
+  .curseur input { width:100%; }
+  .curseur .val { font:600 13px var(--sf); font-variant-numeric:tabular-nums; color:var(--t2); text-align:right; }
+  .niveau { grid-column:2; height:4px; border-radius:2px; background:var(--pane); overflow:hidden; }
+  .niveau i { display:block; height:100%; width:0; background:var(--acc-t); border-radius:2px; }
+  #mix .astuce { flex-basis:100%; font-size:13px; color:var(--t3); letter-spacing:0; }
 
   /* Résultat */
-  #resultat { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center;
+  #resultat { position:fixed; inset:0; background:rgba(0,0,0,.9); display:flex; align-items:center;
     justify-content:center; padding:20px; z-index:10; overflow:auto; }
-  #resultat .carte { max-width:640px; }
-  #apercu { width:100%; max-height:55vh; background:#111; border-radius:12px; }
-  .reseaux { display:flex; flex-wrap:wrap; gap:8px; }
-  .reseaux a { color:var(--t1); background:var(--fill); border-radius:10px; padding:8px 12px; text-decoration:none;
-    font-size:14px; }
-  @media (max-width:700px) { .txt { display:none; } #temps { min-width:0; } }
+  #resultat .carte { max-width:520px; }
+  #resultat h1 { margin:6px 0 4px; }
+  #apercu { width:100%; max-height:55vh; background:var(--surface); border-radius:26px; }
+  .reseaux { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  .reseaux a { color:var(--t1); background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); border-radius:99px;
+    padding:0 14px; height:36px; display:inline-flex; align-items:center; text-decoration:none; font:600 15px var(--sf); }
+  button.plain { background:none; box-shadow:none; color:var(--acc-t); }
+  @media (max-width:700px) { .txt, #haut .marque { display:none; } #temps { min-width:0; } }
 </style>
 </head>
 <body>
@@ -95,9 +149,10 @@
 <!-- ═══════════ Accueil : choisir la vidéo ═══════════ -->
 <section id="accueil">
   <div class="carte">
+    <span class="marque "><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
     <h1 data-t="titre">Analyse POV</h1>
     <p data-t="intro">Importe une vidéo de toi, puis commente-la face caméra : tu dessines, tu zoomes, tu ralentis. À la fin, tu exportes et tu partages.</p>
-    <button class="gros principal" id="choisir" data-t="choisir">Choisir une vidéo</button>
+    <button class="gros primary" id="choisir" data-t="choisir">Choisir une vidéo</button>
     <input type="file" id="fichier" accept="video/*" class="hidden">
     <div class="ou" data-t="ou">ou un lien YouTube</div>
     <div class="ligne">
@@ -113,30 +168,31 @@
 <section id="studio" class="hidden">
   <div id="haut">
     <div class="groupe">
-      <button id="retour" title="Autre vidéo" aria-label="Autre vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="rond" id="retour" title="Autre vidéo" aria-label="Autre vidéo"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
     </div>
+    <span class="marque petite"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
     <div class="groupe">
-      <button id="f-paysage" data-t="paysage">Paysage</button>
       <button id="f-vertical" data-t="vertical">Vertical</button>
-    </div>
-    <div class="groupe">
-      <button id="cam" title="Caméra" aria-label="Caméra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+      <button id="f-paysage" data-t="paysage">Paysage</button>
     </div>
     <div class="sep"></div>
     <div class="groupe">
-      <button id="stylo" title="Dessiner (D)" aria-label="Dessiner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
-      <button id="main" title="Déplacer (H)" aria-label="Déplacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8"/><path d="M18 8a2 2 0 014 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 012.8-2.8L7 15"/></svg></button>
-      <span class="groupe" id="couleurs"></span>
-      <button id="annuler" title="Annuler le dernier trait (⌘Z)" aria-label="Annuler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></svg></button>
-      <button id="effacer" title="Tout effacer" aria-label="Tout effacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
+      <button class="rond" id="stylo" title="Dessiner (D)" aria-label="Dessiner"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+      <button class="rond" id="main" title="Déplacer (H)" aria-label="Déplacer"><svg class="ico" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8"/><path d="M18 8a2 2 0 014 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 012.8-2.8L7 15"/></svg></button>
+      <span class="trait"></span>
+      <span class="groupe-int" id="couleurs" style="display:contents"></span>
+      <span class="trait"></span>
+      <button class="rond" id="annuler" title="Annuler le dernier trait (⌘Z)" aria-label="Annuler"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></svg></button>
+      <button class="rond" id="effacer" title="Tout effacer" aria-label="Tout effacer"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
     </div>
     <div class="groupe">
-      <button id="zmoins" title="Dézoomer (−)" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
-      <button id="zplus" title="Zoomer (+)" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button>
+      <button class="rond" id="zmoins" title="Dézoomer (−)" aria-label="Dézoomer"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
+      <button class="rond" id="zplus" title="Zoomer (+)" aria-label="Zoomer"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button>
       <button id="zreset" title="Taille d'origine (0)">1:1</button>
     </div>
     <div class="groupe">
-      <button id="plein" title="Plein écran" aria-label="Plein écran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3"/></svg></button>
+      <button class="rond" id="cam" title="Caméra" aria-label="Caméra"><svg class="ico" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+      <button class="rond" id="plein" title="Plein écran" aria-label="Plein écran"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3"/></svg></button>
     </div>
   </div>
 
@@ -151,14 +207,33 @@
   </div>
 
   <div id="bas">
+    <div id="mix" class="hidden">
+      <div class="curseur">
+        <label for="v-voix" data-t="taVoix">Ta voix</label>
+        <input type="range" id="v-voix" min="0" max="3" step="0.05" value="1">
+        <span class="val" id="v-voix-val">100 %</span>
+        <span class="niveau"><i id="n-voix"></i></span>
+      </div>
+      <div class="curseur">
+        <label for="v-video" data-t="sonVideo">Son de la vidéo</label>
+        <input type="range" id="v-video" min="0" max="1" step="0.05" value="1">
+        <span class="val" id="v-video-val">100 %</span>
+        <span class="niveau"><i id="n-video"></i></span>
+      </div>
+      <div class="astuce" data-t="astuceMix">Les deux réglages s'appliquent aussi pendant l'enregistrement. Si la musique couvre ta voix, monte ta voix ou baisse la vidéo.</div>
+    </div>
     <div class="groupe">
       <button id="moins5" title="−5 s (←)">−5s</button>
-      <button id="lecture" title="Lecture / pause (espace)" aria-label="Lecture"></button>
+      <button class="rond" id="lecture" title="Lecture / pause (espace)" aria-label="Lecture"></button>
       <button id="plus5" title="+5 s (→)">+5s</button>
       <button id="vitesse" title="Vitesse">1×</button>
     </div>
     <input type="range" id="piste" min="0" max="1" step="0.01" value="0">
     <span id="temps">0:00 / 0:00</span>
+    <div class="groupe">
+      <button class="rond" id="muet" title="Couper le son de la vidéo (M)" aria-label="Son de la vidéo"></button>
+      <button class="rond" id="b-mix" title="Volume : ta voix et la vidéo" aria-label="Volume"><svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+    </div>
     <button id="rec"><span class="point"></span><span id="rec-txt" data-t="enregistrer">Enregistrer</span><span id="chrono" class="hidden"></span></button>
   </div>
 </section>
@@ -166,9 +241,10 @@
 <!-- ═══════════ Résultat ═══════════ -->
 <section id="resultat" class="hidden">
   <div class="carte">
+    <span class="marque petite"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
     <h1 data-t="pret">Ta vidéo est prête</h1>
     <video id="apercu" controls playsinline></video>
-    <button class="gros principal" id="partager" data-t="partager">Partager</button>
+    <button class="gros primary" id="partager" data-t="partager">Partager</button>
     <button class="gros" id="telecharger" data-t="telecharger">Télécharger</button>
     <p class="petit" id="note-format"></p>
     <div class="reseaux">
@@ -177,7 +253,7 @@
       <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube</a>
       <a href="https://www.facebook.com/" target="_blank" rel="noopener">Facebook</a>
     </div>
-    <button class="gros" id="refaire" data-t="refaire">Revenir à la vidéo</button>
+    <button class="gros plain" id="refaire" data-t="refaire">Revenir à la vidéo</button>
   </div>
 </section>
 
@@ -191,6 +267,8 @@ const T = FR ? {} : {
   prive: 'Nothing is uploaded: the video and the recording stay on your device.',
   paysage: 'Landscape', vertical: 'Vertical', enregistrer: 'Record', terminer: 'Stop',
   pret: 'Your video is ready', partager: 'Share', telecharger: 'Download', refaire: 'Back to the video',
+  taVoix: 'Your voice', sonVideo: 'Video sound',
+  astuceMix: 'Both settings also apply while recording. If the music drowns out your voice, turn your voice up or the video down.',
 };
 const M = {
   lienInvalide: FR ? "Ce lien n'est pas un lien YouTube." : 'This is not a YouTube link.',
@@ -201,6 +279,8 @@ const M = {
   ytRefus: FR ? "Enregistrement annulé." : 'Recording cancelled.',
   webm: FR ? "Ce navigateur enregistre en .webm, que certains réseaux refusent. Si l'envoi échoue, enregistre depuis Safari, ou convertis en .mp4." : 'This browser records .webm, which some networks refuse. If the upload fails, record from Safari, or convert to .mp4.',
   partageAbsent: FR ? "Le partage direct n'existe pas sur ce navigateur : télécharge la vidéo, puis publie-la depuis le réseau de ton choix." : 'Direct sharing is not available in this browser: download the video, then post it from the network of your choice.',
+  sonCoupe: FR ? 'Son de la vidéo coupé' : 'Video sound off',
+  sonRemis: FR ? 'Son de la vidéo remis' : 'Video sound on',
   dessinEfface: FR ? 'Les dessins s\'effacent quand la vidéo repart.' : 'Drawings clear when the video plays again.',
 };
 document.querySelectorAll('[data-t]').forEach(el => { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
@@ -209,16 +289,18 @@ if (!FR) document.documentElement.lang = 'en';
 /* ───────────── Raccourcis ───────────── */
 const $ = id => document.getElementById(id);
 const video = $('video'), toile = $('toile'), ctx = toile.getContext('2d'), scene = $('scene'), zone = $('zone');
-const ICONE_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
-const ICONE_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
-const COULEURS = ['#F7C76E', '#FF453A', '#30D158', '#0A84FF', '#FFFFFF'];   // jaune = le trait de l'app
+const ICONE_PLAY = '<svg class="ico" viewBox="0 0 24 24"><path class="solid" d="M7 4.5v15l12.5-7.5z"/></svg>';
+const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="solid" x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+const ICONE_SON = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>';
+const ICONE_MUET = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>';
+const COULEURS = ['#FFD970', '#FF453A', '#30D158', '#5C7CFF', '#FFFFFF'];   // jaune = le trait du prof dans l'app (--draw), bleu = l'accent
 const VITESSES = [1, 0.5, 0.25];
 
 /* ───────────── État ───────────── */
 const S = {
   mode: null,            // 'fichier' | 'yt'
-  format: 'paysage',     // 'paysage' 1920×1080 | 'vertical' 1080×1920
-  W: 1920, H: 1080,
+  format: 'vertical',    // 'vertical' 1080×1920 par défaut (Alexis, 04/12) | 'paysage' 1920×1080
+  W: 1080, H: 1920,
   z: 1, px: 0, py: 0,    // zoom et décalage, en pixels de la toile
   traits: [], trait: null, outil: 'stylo', couleur: COULEURS[0],
   camOn: true, camFlux: null, camVideo: null,
@@ -245,10 +327,7 @@ $('fichier').onchange = e => {
   preparerAudio();
   S.mode = 'fichier';
   video.src = URL.createObjectURL(f);
-  video.onloadedmetadata = () => {
-    S.format = video.videoHeight > video.videoWidth ? 'vertical' : 'paysage';
-    ouvrirStudio();
-  };
+  video.onloadedmetadata = () => ouvrirStudio();
   video.onerror = () => { $('erreur').textContent = FR ? 'Ce fichier ne se lit pas dans le navigateur.' : 'This file cannot be played in the browser.'; };
 };
 $('charger').onclick = chargerYoutube;
@@ -263,13 +342,13 @@ function chargerYoutube() {
   if (!id) { $('erreur').textContent = M.lienInvalide; return; }
   $('erreur').textContent = '';
   preparerAudio();
-  S.mode = 'yt'; S.format = /shorts\//.test($('lien').value) ? 'vertical' : 'paysage';
+  S.mode = 'yt';
   const creer = () => {
     yt = new YT.Player('yt-lecteur', {
       videoId: id, width: '100%', height: '100%',
       playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
       events: {
-        onReady: () => { ytPret = true; },
+        onReady: () => { ytPret = true; majSon(); },
         onError: () => { montrerInfo(M.ytErreur, 8000); },
         onStateChange: e => { if (e.data === 1) S.traits = []; majBoutonLecture(); },
       },
@@ -346,23 +425,67 @@ $('cam').onclick = () => {
   majCam();
 };
 
-/* Le son : la vidéo va aux haut-parleurs et à l'enregistrement ; le micro va seulement à l'enregistrement */
-let audio = null, audioSortie = null, micBranche = false, videoBranchee = false;
+/* Le son. Fichier : la vidéo passe par son volume (gainVideo), vers les haut-parleurs et l'enregistrement.
+   Micro : par son volume (gainVoix), vers l'enregistrement seulement. Les deux se mélangent, puis un limiteur évite que
+   la voix montée sature. YouTube : on règle le lecteur lui-même (mute, setVolume) ; l'onglet enregistré suit.
+   Tout se règle aussi pendant l'enregistrement (Alexis, 04/12). */
+let audio = null, audioSortie = null, melange = null, gainVoix = null, gainVideo = null, anaVoix = null, anaVideo = null;
+let micBranche = false, videoBranchee = false;
+const SON = { coupe: false, voix: 1, video: 1 };
+function analyseur(noeud) { const a = audio.createAnalyser(); a.fftSize = 512; noeud.connect(a); return a; }
 function preparerAudio() {
   if (audio) { audio.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   audio = new AC(); audioSortie = audio.createMediaStreamDestination();
-  audio.resume();
+  melange = audio.createGain();
+  const lim = audio.createDynamicsCompressor();
+  lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.2;
+  melange.connect(lim); lim.connect(audioSortie);
+  gainVoix = audio.createGain(); gainVoix.connect(melange); anaVoix = analyseur(gainVoix);
+  gainVideo = audio.createGain(); gainVideo.connect(audio.destination); gainVideo.connect(melange); anaVideo = analyseur(gainVideo);
+  audio.resume(); majSon();
 }
 function brancherVideo() {
   if (!audio || videoBranchee || S.mode !== 'fichier') return;
-  try { const src = audio.createMediaElementSource(video); src.connect(audio.destination); src.connect(audioSortie); videoBranchee = true; } catch (e) {}
+  try { audio.createMediaElementSource(video).connect(gainVideo); videoBranchee = true; video.muted = false; video.volume = 1; } catch (e) {}
 }
 function brancherMicro() {
   if (!audio || micBranche || !S.camFlux?.getAudioTracks().length) return;
-  audio.createMediaStreamSource(new MediaStream(S.camFlux.getAudioTracks())).connect(audioSortie);
+  audio.createMediaStreamSource(new MediaStream(S.camFlux.getAudioTracks())).connect(gainVoix);
   micBranche = true;
 }
+function majSon() {
+  const v = SON.coupe ? 0 : SON.video;
+  if (audio) {
+    gainVideo.gain.setTargetAtTime(v, audio.currentTime, 0.03);
+    gainVoix.gain.setTargetAtTime(SON.voix, audio.currentTime, 0.03);
+  }
+  if (S.mode === 'fichier' && !videoBranchee) { video.muted = SON.coupe; video.volume = SON.video; }
+  if (S.mode === 'yt' && yt && ytPret) { SON.coupe ? yt.mute() : yt.unMute(); yt.setVolume(Math.round(SON.video * 100)); }
+  $('muet').innerHTML = SON.coupe ? ICONE_MUET : ICONE_SON;
+  $('muet').classList.toggle('on', SON.coupe);
+  $('muet').title = SON.coupe ? (FR ? 'Remettre le son de la vidéo (M)' : 'Turn video sound on (M)') : (FR ? 'Couper le son de la vidéo (M)' : 'Mute the video (M)');
+  $('v-voix-val').textContent = Math.round(SON.voix * 100) + ' %';
+  $('v-video-val').textContent = SON.coupe ? (FR ? 'coupé' : 'off') : Math.round(SON.video * 100) + ' %';
+}
+function basculerSon() { SON.coupe = !SON.coupe; brancherVideo(); majSon(); montrerInfo(SON.coupe ? M.sonCoupe : M.sonRemis, 1500); }
+$('muet').onclick = basculerSon;
+$('b-mix').onclick = () => { const m = $('mix'); m.classList.toggle('hidden'); $('b-mix').classList.toggle('on', !m.classList.contains('hidden')); dimensionner(); };
+$('v-voix').oninput = e => { SON.voix = +e.target.value; majSon(); };
+$('v-video').oninput = e => { SON.video = +e.target.value; if (SON.coupe && SON.video > 0) SON.coupe = false; brancherVideo(); majSon(); };
+const tampon = new Float32Array(512);
+function niveau(a) {
+  if (!a) return 0;
+  a.getFloatTimeDomainData(tampon); let m = 0;
+  for (const x of tampon) m = Math.max(m, Math.abs(x));
+  return Math.min(1, m);
+}
+function majNiveaux() {
+  if ($('mix').classList.contains('hidden')) return;
+  $('n-voix').style.width = niveau(micBranche && anaVoix) * 100 + '%';
+  $('n-video').style.width = niveau(anaVideo) * 100 + '%';
+}
+majSon();
 
 /* ───────────── Lecture ───────────── */
 function majBoutonLecture() { $('lecture').innerHTML = L.enPause() ? ICONE_PLAY : ICONE_PAUSE; }
@@ -415,7 +538,7 @@ $('zreset').onclick = zoomReset;
 /* ───────────── Outils de dessin ───────────── */
 COULEURS.forEach(c => {
   const b = document.createElement('button');
-  b.className = 'couleur'; b.style.background = c; b.setAttribute('aria-label', c);
+  b.className = 'couleur'; b.innerHTML = `<span class="dot" style="background:${c}"></span>`; b.setAttribute('aria-label', c);
   b.onclick = () => { S.couleur = c; choisirOutil('stylo'); majCouleurs(); };
   $('couleurs').appendChild(b);
 });
@@ -494,6 +617,7 @@ addEventListener('keydown', e => {
   else if (k === '-') zoomer(S.z / 1.5);
   else if (k === '0') zoomReset();
   else if (k === 'd' || k === 'D') choisirOutil('stylo');
+  else if (k === 'm' || k === 'M') basculerSon();
   else if (k === 'h' || k === 'H') choisirOutil('main');
   else if (k === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); S.traits.pop(); }
 });
@@ -541,13 +665,33 @@ function peindre() {
     ctx.restore();
     arrondi(x, y, w, h, r); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
   }
+  peindreMarque(W, H);
+}
+/* La marque, en haut à gauche de la vidéo enregistrée : la bulle et le nom « eoki » (Alexis, 04/12 : « travailler l'image
+   de marque »). Peinte dans la toile, donc présente avec un fichier comme avec YouTube (l'onglet filmé inclut la toile). */
+const MARQUE = [document.querySelector('.marque-logo'), document.querySelector('.nom-marque')].map(svg => {
+  const c = svg.cloneNode(true);
+  c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  c.querySelectorAll('[class="nom-marque-point"]').forEach(e => e.setAttribute('fill', '#5C7CFF'));
+  c.querySelectorAll('[stroke="currentColor"]').forEach(e => e.setAttribute('stroke', '#FFFFFF'));
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c.outerHTML); return img;
+});
+function peindreMarque(W, H) {
+  const [bulle, nom] = MARQUE; if (!bulle.complete || !nom.complete || !bulle.naturalWidth) return;
+  const h = Math.round(Math.min(W, H) * 0.055), m = Math.round(Math.min(W, H) * 0.035);
+  const wb = h * 176 / 146, hn = h * 0.62, wn = hn * 180 / 102;
+  ctx.save();
+  ctx.globalAlpha = 0.92; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 10;
+  ctx.drawImage(bulle, m, m, wb, h);
+  ctx.drawImage(nom, m + wb + h * 0.12, m + (h - hn) / 2 + h * 0.04, wn, hn);
+  ctx.restore();
 }
 function arrondi(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 function boucle() {
-  if (S.mode) { peindre(); majPiste(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
+  if (S.mode) { peindre(); majPiste(); majNiveaux(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
@@ -577,7 +721,11 @@ async function demarrer() {
     const piste = ecran.getVideoTracks()[0];
     // Chrome : on recadre sur la scène, sans les barres d'outils
     try { if (window.CropTarget && piste.cropTo) await piste.cropTo(await CropTarget.fromElement(scene)); } catch (e) {}
-    if (audio && ecran.getAudioTracks().length) audio.createMediaStreamSource(new MediaStream(ecran.getAudioTracks())).connect(audioSortie);
+    if (audio && ecran.getAudioTracks().length) {
+      // le son de l'onglet (YouTube) : vers l'enregistrement seulement, il sort déjà des haut-parleurs
+      const src = audio.createMediaStreamSource(new MediaStream(ecran.getAudioTracks()));
+      src.connect(melange); src.connect(anaVideo);
+    }
     flux = new MediaStream([piste, ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
     piste.onended = () => S.rec && arreter();
   }
@@ -610,7 +758,7 @@ function finir(type) {
   const blob = new Blob(S.morceaux, { type: mp4 ? 'video/mp4' : 'video/webm' });
   const n = new Date(), d2 = x => String(x).padStart(2, '0');
   const date = `${n.getFullYear()}-${d2(n.getMonth() + 1)}-${d2(n.getDate())}-${d2(n.getHours())}h${d2(n.getMinutes())}`;
-  S.fichierSortie = new File([blob], `analyse-pov-${date}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type });
+  S.fichierSortie = new File([blob], `eoki-analyse-pov-${date}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type });
   S.rec = null;
   $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
   $('chrono').classList.add('hidden');
@@ -628,7 +776,7 @@ $('telecharger').onclick = () => {
   document.body.appendChild(a); a.click(); a.remove();
 };
 $('partager').onclick = async () => {
-  try { await navigator.share({ files: [S.fichierSortie], title: T.titre || 'Analyse POV' }); } catch (e) {}
+  try { await navigator.share({ files: [S.fichierSortie], title: 'Eoki Tools' }); } catch (e) {}
 };
 $('refaire').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); };
 
