@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<title>Analyse POV</title>
+<!--
+  Analyse POV (OPT-1604, Alexis le 04/12/2026) : le coach importe une vidéo de lui (fichier ou lien YouTube),
+  la commente face caméra (sa caméra en bas à droite), dessine, zoome, puis exporte et partage.
+  Page seule, sans compte ni serveur : tout se passe dans le navigateur, rien n'est envoyé nulle part.
+
+  Deux chemins d'enregistrement :
+  - fichier : la vidéo, les dessins et la caméra sont peints dans un seul <canvas>, enregistré tel quel
+    (marche sur ordinateur, iPad et téléphone) ;
+  - YouTube : la vidéo YouTube ne peut pas être peinte dans un canvas (autre origine) ; on enregistre donc
+    l'onglet lui-même, recadré sur la scène (Chrome / Edge sur ordinateur).
+-->
+<style>
+  :root { --bg:#000; --bar:rgba(28,28,30,.92); --fill:rgba(255,255,255,.12); --fill2:rgba(255,255,255,.2);
+    --t1:#fff; --t2:rgba(235,235,245,.6); --rec:#FF3B30; --acc:#0A84FF;
+    --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--t1); font:400 16px/1.3 var(--sf);
+    letter-spacing:-.01em; overflow:hidden; -webkit-user-select:none; user-select:none; }
+  button { font:inherit; color:inherit; border:0; background:var(--fill); border-radius:12px; height:44px;
+    min-width:44px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    cursor:pointer; touch-action:manipulation; }
+  button:hover { background:var(--fill2); }
+  button:disabled { opacity:.35; cursor:default; }
+  button.on { background:#fff; color:#000; }
+  button svg { width:22px; height:22px; flex:none; }
+  .hidden { display:none !important; }
+
+  /* Accueil */
+  #accueil { height:100%; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; }
+  .carte { width:100%; max-width:460px; display:flex; flex-direction:column; gap:14px; }
+  .carte h1 { font-size:30px; font-weight:700; margin:0; letter-spacing:-.03em; }
+  .carte p { margin:0; color:var(--t2); }
+  .gros { height:56px; font-weight:600; font-size:17px; border-radius:14px; }
+  .principal { background:#fff; color:#000; }
+  .principal:hover { background:#e5e5ea; }
+  .ou { text-align:center; color:var(--t2); font-size:14px; }
+  .ligne { display:flex; gap:8px; }
+  input[type=url] { flex:1; min-width:0; height:56px; border-radius:14px; border:0; background:var(--fill);
+    color:var(--t1); font:inherit; padding:0 14px; -webkit-user-select:text; user-select:text; }
+  .erreur { color:#FF6961; font-size:14px; min-height:18px; }
+  .petit { font-size:13px; color:var(--t2); }
+
+  /* Studio */
+  #studio { height:100%; display:flex; flex-direction:column; }
+  #haut, #bas { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px;
+    background:var(--bar); }
+  #haut { padding-top:max(8px, env(safe-area-inset-top)); }
+  #bas { padding-bottom:max(8px, env(safe-area-inset-bottom)); }
+  .groupe { display:flex; gap:4px; align-items:center; }
+  .sep { flex:1; }
+  #zone { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center;
+    overflow:hidden; }
+  #scene { position:relative; background:#000; overflow:hidden; touch-action:none; }
+  #yt { position:absolute; inset:0; transform-origin:50% 50%; }
+  #yt iframe, #yt > div { width:100%; height:100%; border:0; pointer-events:none; }
+  #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #toile.stylo { cursor:crosshair; }
+  #toile.main { cursor:grab; }
+  #video { position:absolute; width:2px; height:2px; opacity:0; pointer-events:none; }
+  #piste { flex:1; min-width:120px; accent-color:#fff; height:28px; }
+  #temps { font-variant-numeric:tabular-nums; font-size:13px; color:var(--t2); min-width:88px; text-align:center; }
+  .couleur { width:28px; height:28px; min-width:28px; padding:0; border-radius:50%; border:3px solid transparent; }
+  .couleur.on { border-color:#fff; box-shadow:0 0 0 2px #000 inset; }
+  #rec { background:var(--rec); color:#fff; font-weight:600; }
+  #rec.encours { background:#fff; color:var(--rec); }
+  .point { width:10px; height:10px; border-radius:50%; background:currentColor; }
+  #rec.encours .point { border-radius:2px; }
+  #chrono { font-variant-numeric:tabular-nums; }
+  #decompte { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:160px; font-weight:700; pointer-events:none; text-shadow:0 4px 30px rgba(0,0,0,.6); }
+  #info { position:absolute; left:50%; top:12px; transform:translateX(-50%); background:rgba(0,0,0,.75);
+    padding:8px 14px; border-radius:10px; font-size:14px; max-width:90%; text-align:center; pointer-events:none; }
+
+  /* Résultat */
+  #resultat { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; align-items:center;
+    justify-content:center; padding:20px; z-index:10; overflow:auto; }
+  #resultat .carte { max-width:640px; }
+  #apercu { width:100%; max-height:55vh; background:#111; border-radius:12px; }
+  .reseaux { display:flex; flex-wrap:wrap; gap:8px; }
+  .reseaux a { color:var(--t1); background:var(--fill); border-radius:10px; padding:8px 12px; text-decoration:none;
+    font-size:14px; }
+  @media (max-width:700px) { .txt { display:none; } #temps { min-width:0; } }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ Accueil : choisir la vidéo ═══════════ -->
+<section id="accueil">
+  <div class="carte">
+    <h1 data-t="titre">Analyse POV</h1>
+    <p data-t="intro">Importe une vidéo de toi, puis commente-la face caméra : tu dessines, tu zoomes, tu ralentis. À la fin, tu exportes et tu partages.</p>
+    <button class="gros principal" id="choisir" data-t="choisir">Choisir une vidéo</button>
+    <input type="file" id="fichier" accept="video/*" class="hidden">
+    <div class="ou" data-t="ou">ou un lien YouTube</div>
+    <div class="ligne">
+      <input type="url" id="lien" placeholder="https://youtube.com/watch?v=…" autocomplete="off">
+      <button class="gros" id="charger" data-t="charger">Charger</button>
+    </div>
+    <div class="erreur" id="erreur"></div>
+    <p class="petit" data-t="prive">Rien n'est envoyé : la vidéo et l'enregistrement restent sur ton appareil.</p>
+  </div>
+</section>
+
+<!-- ═══════════ Studio ═══════════ -->
+<section id="studio" class="hidden">
+  <div id="haut">
+    <div class="groupe">
+      <button id="retour" title="Autre vidéo" aria-label="Autre vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    </div>
+    <div class="groupe">
+      <button id="f-paysage" data-t="paysage">Paysage</button>
+      <button id="f-vertical" data-t="vertical">Vertical</button>
+    </div>
+    <div class="groupe">
+      <button id="cam" title="Caméra" aria-label="Caméra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+    </div>
+    <div class="sep"></div>
+    <div class="groupe">
+      <button id="stylo" title="Dessiner (D)" aria-label="Dessiner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+      <button id="main" title="Déplacer (H)" aria-label="Déplacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8"/><path d="M18 8a2 2 0 014 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 012.8-2.8L7 15"/></svg></button>
+      <span class="groupe" id="couleurs"></span>
+      <button id="annuler" title="Annuler le dernier trait (⌘Z)" aria-label="Annuler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></svg></button>
+      <button id="effacer" title="Tout effacer" aria-label="Tout effacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
+    </div>
+    <div class="groupe">
+      <button id="zmoins" title="Dézoomer (−)" aria-label="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
+      <button id="zplus" title="Zoomer (+)" aria-label="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button>
+      <button id="zreset" title="Taille d'origine (0)">1:1</button>
+    </div>
+    <div class="groupe">
+      <button id="plein" title="Plein écran" aria-label="Plein écran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3"/></svg></button>
+    </div>
+  </div>
+
+  <div id="zone">
+    <div id="scene">
+      <div id="yt" class="hidden"><div id="yt-lecteur"></div></div>
+      <canvas id="toile" class="stylo"></canvas>
+      <div id="decompte" class="hidden"></div>
+      <div id="info" class="hidden"></div>
+    </div>
+    <video id="video" playsinline preload="auto"></video>
+  </div>
+
+  <div id="bas">
+    <div class="groupe">
+      <button id="moins5" title="−5 s (←)">−5s</button>
+      <button id="lecture" title="Lecture / pause (espace)" aria-label="Lecture"></button>
+      <button id="plus5" title="+5 s (→)">+5s</button>
+      <button id="vitesse" title="Vitesse">1×</button>
+    </div>
+    <input type="range" id="piste" min="0" max="1" step="0.01" value="0">
+    <span id="temps">0:00 / 0:00</span>
+    <button id="rec"><span class="point"></span><span id="rec-txt" data-t="enregistrer">Enregistrer</span><span id="chrono" class="hidden"></span></button>
+  </div>
+</section>
+
+<!-- ═══════════ Résultat ═══════════ -->
+<section id="resultat" class="hidden">
+  <div class="carte">
+    <h1 data-t="pret">Ta vidéo est prête</h1>
+    <video id="apercu" controls playsinline></video>
+    <button class="gros principal" id="partager" data-t="partager">Partager</button>
+    <button class="gros" id="telecharger" data-t="telecharger">Télécharger</button>
+    <p class="petit" id="note-format"></p>
+    <div class="reseaux">
+      <a href="https://www.instagram.com/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://www.tiktok.com/upload" target="_blank" rel="noopener">TikTok</a>
+      <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube</a>
+      <a href="https://www.facebook.com/" target="_blank" rel="noopener">Facebook</a>
+    </div>
+    <button class="gros" id="refaire" data-t="refaire">Revenir à la vidéo</button>
+  </div>
+</section>
+
+<script>
+'use strict';
+/* ───────────── Langue : français, sinon anglais ───────────── */
+const FR = (navigator.language || 'fr').toLowerCase().startsWith('fr');
+const T = FR ? {} : {
+  titre: 'POV analysis', choisir: 'Choose a video', ou: 'or a YouTube link', charger: 'Load',
+  intro: 'Import a video of yourself, then comment on it to camera: draw, zoom, slow down. When you are done, export and share.',
+  prive: 'Nothing is uploaded: the video and the recording stay on your device.',
+  paysage: 'Landscape', vertical: 'Vertical', enregistrer: 'Record', terminer: 'Stop',
+  pret: 'Your video is ready', partager: 'Share', telecharger: 'Download', refaire: 'Back to the video',
+};
+const M = {
+  lienInvalide: FR ? "Ce lien n'est pas un lien YouTube." : 'This is not a YouTube link.',
+  ytErreur: FR ? "YouTube refuse de lire cette vidéo ici (le propriétaire a désactivé l'intégration). Télécharge-la et importe le fichier." : 'YouTube will not play this video here (embedding is disabled). Download it and import the file.',
+  camRefus: FR ? "Caméra ou micro refusés : autorise-les dans le navigateur (icône à gauche de l'adresse)." : 'Camera or microphone blocked: allow them in the browser (icon left of the address bar).',
+  ytIpad: FR ? "Sur cet appareil, une vidéo YouTube ne peut pas être enregistrée. Télécharge la vidéo, puis importe le fichier." : 'On this device a YouTube video cannot be recorded. Download the video, then import the file.',
+  ytPartage: FR ? 'Choisis « Cet onglet » et coche « Partager aussi le son de l\'onglet ».' : 'Pick "This tab" and tick "Also share tab audio".',
+  ytRefus: FR ? "Enregistrement annulé." : 'Recording cancelled.',
+  webm: FR ? "Ce navigateur enregistre en .webm, que certains réseaux refusent. Si l'envoi échoue, enregistre depuis Safari, ou convertis en .mp4." : 'This browser records .webm, which some networks refuse. If the upload fails, record from Safari, or convert to .mp4.',
+  partageAbsent: FR ? "Le partage direct n'existe pas sur ce navigateur : télécharge la vidéo, puis publie-la depuis le réseau de ton choix." : 'Direct sharing is not available in this browser: download the video, then post it from the network of your choice.',
+  dessinEfface: FR ? 'Les dessins s\'effacent quand la vidéo repart.' : 'Drawings clear when the video plays again.',
+};
+document.querySelectorAll('[data-t]').forEach(el => { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
+if (!FR) document.documentElement.lang = 'en';
+
+/* ───────────── Raccourcis ───────────── */
+const $ = id => document.getElementById(id);
+const video = $('video'), toile = $('toile'), ctx = toile.getContext('2d'), scene = $('scene'), zone = $('zone');
+const ICONE_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+const ICONE_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+const COULEURS = ['#F7C76E', '#FF453A', '#30D158', '#0A84FF', '#FFFFFF'];   // jaune = le trait de l'app
+const VITESSES = [1, 0.5, 0.25];
+
+/* ───────────── État ───────────── */
+const S = {
+  mode: null,            // 'fichier' | 'yt'
+  format: 'paysage',     // 'paysage' 1920×1080 | 'vertical' 1080×1920
+  W: 1920, H: 1080,
+  z: 1, px: 0, py: 0,    // zoom et décalage, en pixels de la toile
+  traits: [], trait: null, outil: 'stylo', couleur: COULEURS[0],
+  camOn: true, camFlux: null, camVideo: null,
+  rec: null, recDebut: 0, morceaux: [], fichierSortie: null,
+  vitesse: 0,
+};
+
+/* ───────────── Lecteur : une seule interface pour le fichier et YouTube ───────────── */
+let yt = null, ytPret = false;
+const L = {
+  pause() { S.mode === 'yt' ? yt && yt.pauseVideo() : video.pause(); },
+  play() { S.traits = []; S.mode === 'yt' ? yt && yt.playVideo() : video.play().catch(() => {}); },
+  enPause() { if (S.mode === 'yt') return !yt || !ytPret || yt.getPlayerState() !== 1; return video.paused; },
+  t() { if (S.mode === 'yt') return ytPret ? yt.getCurrentTime() : 0; return video.currentTime || 0; },
+  d() { if (S.mode === 'yt') return ytPret ? yt.getDuration() : 0; return isFinite(video.duration) ? video.duration : 0; },
+  aller(t) { t = Math.max(0, Math.min(L.d() || 0, t)); S.mode === 'yt' ? yt && yt.seekTo(t, true) : (video.currentTime = t); },
+  vitesse(v) { S.mode === 'yt' ? yt && yt.setPlaybackRate(v) : (video.playbackRate = v); },
+};
+
+/* ───────────── Accueil ───────────── */
+$('choisir').onclick = () => $('fichier').click();
+$('fichier').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  preparerAudio();
+  S.mode = 'fichier';
+  video.src = URL.createObjectURL(f);
+  video.onloadedmetadata = () => {
+    S.format = video.videoHeight > video.videoWidth ? 'vertical' : 'paysage';
+    ouvrirStudio();
+  };
+  video.onerror = () => { $('erreur').textContent = FR ? 'Ce fichier ne se lit pas dans le navigateur.' : 'This file cannot be played in the browser.'; };
+};
+$('charger').onclick = chargerYoutube;
+$('lien').onkeydown = e => { if (e.key === 'Enter') chargerYoutube(); };
+
+function idYoutube(url) {
+  const m = String(url).trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+  return m ? m[1] : null;
+}
+function chargerYoutube() {
+  const id = idYoutube($('lien').value);
+  if (!id) { $('erreur').textContent = M.lienInvalide; return; }
+  $('erreur').textContent = '';
+  preparerAudio();
+  S.mode = 'yt'; S.format = /shorts\//.test($('lien').value) ? 'vertical' : 'paysage';
+  const creer = () => {
+    yt = new YT.Player('yt-lecteur', {
+      videoId: id, width: '100%', height: '100%',
+      playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
+      events: {
+        onReady: () => { ytPret = true; },
+        onError: () => { montrerInfo(M.ytErreur, 8000); },
+        onStateChange: e => { if (e.data === 1) S.traits = []; majBoutonLecture(); },
+      },
+    });
+    ouvrirStudio();
+  };
+  if (window.YT && YT.Player) creer();
+  else {
+    window.onYouTubeIframeAPIReady = creer;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  }
+}
+
+/* ───────────── Studio ───────────── */
+function ouvrirStudio() {
+  $('accueil').classList.add('hidden');
+  $('studio').classList.remove('hidden');
+  $('yt').classList.toggle('hidden', S.mode !== 'yt');
+  appliquerFormat(S.format);
+  allumerCamera();
+  if (S.mode === 'yt' && !navigator.mediaDevices?.getDisplayMedia) montrerInfo(M.ytIpad, 8000);
+}
+$('retour').onclick = () => { if (S.rec) return; location.reload(); };
+
+function appliquerFormat(f) {
+  if (S.rec) return;
+  S.format = f;
+  [S.W, S.H] = f === 'vertical' ? [1080, 1920] : [1920, 1080];
+  toile.width = S.W; toile.height = S.H;
+  $('f-paysage').classList.toggle('on', f === 'paysage');
+  $('f-vertical').classList.toggle('on', f === 'vertical');
+  zoomReset(); S.traits = [];
+  dimensionner();
+}
+$('f-paysage').onclick = () => appliquerFormat('paysage');
+$('f-vertical').onclick = () => appliquerFormat('vertical');
+
+/* La scène garde le format choisi et prend toute la place disponible */
+function dimensionner() {
+  const r = zone.getBoundingClientRect();
+  const k = Math.min(r.width / S.W, r.height / S.H);
+  scene.style.width = Math.floor(S.W * k) + 'px';
+  scene.style.height = Math.floor(S.H * k) + 'px';
+}
+addEventListener('resize', dimensionner);
+document.addEventListener('fullscreenchange', () => setTimeout(dimensionner, 50));
+document.addEventListener('webkitfullscreenchange', () => setTimeout(dimensionner, 50));
+$('plein').onclick = () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
+};
+
+/* ───────────── Caméra et micro ───────────── */
+async function allumerCamera() {
+  if (S.camFlux) return;
+  try {
+    S.camFlux = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+    S.camVideo = document.createElement('video');
+    S.camVideo.muted = true; S.camVideo.playsInline = true; S.camVideo.srcObject = S.camFlux;
+    await S.camVideo.play().catch(() => {});
+    brancherMicro();
+  } catch (e) { montrerInfo(M.camRefus, 8000); }
+  majCam();
+}
+function majCam() { $('cam').classList.toggle('on', S.camOn && !!S.camFlux); }
+$('cam').onclick = () => {
+  if (!S.camFlux) { allumerCamera(); return; }
+  S.camOn = !S.camOn;
+  S.camFlux.getVideoTracks().forEach(t => (t.enabled = S.camOn));
+  majCam();
+};
+
+/* Le son : la vidéo va aux haut-parleurs et à l'enregistrement ; le micro va seulement à l'enregistrement */
+let audio = null, audioSortie = null, micBranche = false, videoBranchee = false;
+function preparerAudio() {
+  if (audio) { audio.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  audio = new AC(); audioSortie = audio.createMediaStreamDestination();
+  audio.resume();
+}
+function brancherVideo() {
+  if (!audio || videoBranchee || S.mode !== 'fichier') return;
+  try { const src = audio.createMediaElementSource(video); src.connect(audio.destination); src.connect(audioSortie); videoBranchee = true; } catch (e) {}
+}
+function brancherMicro() {
+  if (!audio || micBranche || !S.camFlux?.getAudioTracks().length) return;
+  audio.createMediaStreamSource(new MediaStream(S.camFlux.getAudioTracks())).connect(audioSortie);
+  micBranche = true;
+}
+
+/* ───────────── Lecture ───────────── */
+function majBoutonLecture() { $('lecture').innerHTML = L.enPause() ? ICONE_PLAY : ICONE_PAUSE; }
+$('lecture').onclick = basculerLecture;
+function basculerLecture() { brancherVideo(); audio && audio.resume(); L.enPause() ? L.play() : L.pause(); setTimeout(majBoutonLecture, 60); }
+$('moins5').onclick = () => L.aller(L.t() - 5);
+$('plus5').onclick = () => L.aller(L.t() + 5);
+$('vitesse').onclick = () => {
+  S.vitesse = (S.vitesse + 1) % VITESSES.length;
+  L.vitesse(VITESSES[S.vitesse]);
+  $('vitesse').textContent = VITESSES[S.vitesse] + '×';
+};
+video.onpause = majBoutonLecture;
+video.onplay = () => { S.traits = []; majBoutonLecture(); };
+let glisse = false;
+$('piste').oninput = e => { glisse = true; L.aller(+e.target.value); };
+$('piste').onchange = () => { glisse = false; $('piste').blur(); };
+// Un bouton cliqué ne garde pas le focus : la barre d'espace reste à la lecture
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function majPiste() {
+  const d = L.d(), t = L.t();
+  const p = $('piste');
+  if (+p.max !== d && d) p.max = d;
+  if (!glisse) p.value = t;
+  $('temps').textContent = mmss(t) + ' / ' + mmss(d);
+}
+
+/* ───────────── Zoom ─────────────
+   Un point x de la vidéo (pixels de la toile, sans zoom) s'affiche en X = (x − W/2)·z + W/2 + px.
+   Les traits sont rangés sans zoom : ils restent collés à la vidéo quand on zoome. */
+const Z_MAX = 6;
+function borner() {
+  const mx = (S.W / 2) * (S.z - 1), my = (S.H / 2) * (S.z - 1);
+  S.px = Math.max(-mx, Math.min(mx, S.px)); S.py = Math.max(-my, Math.min(my, S.py));
+}
+function versVideo(X, Y) { return [(X - S.W / 2 - S.px) / S.z + S.W / 2, (Y - S.H / 2 - S.py) / S.z + S.H / 2]; }
+function zoomer(z2, X = S.W / 2, Y = S.H / 2) {
+  z2 = Math.max(1, Math.min(Z_MAX, z2));
+  const [x, y] = versVideo(X, Y);
+  S.z = z2; S.px = X - S.W / 2 - (x - S.W / 2) * z2; S.py = Y - S.H / 2 - (y - S.H / 2) * z2;
+  borner(); majYt();
+}
+function zoomReset() { S.z = 1; S.px = 0; S.py = 0; majYt(); }
+function majYt() { $('yt').style.transform = `translate(${S.px / S.W * 100}%, ${S.py / S.H * 100}%) scale(${S.z})`; }
+$('zplus').onclick = () => zoomer(S.z * 1.5);
+$('zmoins').onclick = () => zoomer(S.z / 1.5);
+$('zreset').onclick = zoomReset;
+
+/* ───────────── Outils de dessin ───────────── */
+COULEURS.forEach(c => {
+  const b = document.createElement('button');
+  b.className = 'couleur'; b.style.background = c; b.setAttribute('aria-label', c);
+  b.onclick = () => { S.couleur = c; choisirOutil('stylo'); majCouleurs(); };
+  $('couleurs').appendChild(b);
+});
+function majCouleurs() { [...$('couleurs').children].forEach((b, i) => b.classList.toggle('on', COULEURS[i] === S.couleur)); }
+function choisirOutil(o) {
+  S.outil = o;
+  $('stylo').classList.toggle('on', o === 'stylo'); $('main').classList.toggle('on', o === 'main');
+  toile.className = o;
+}
+$('stylo').onclick = () => choisirOutil('stylo');
+$('main').onclick = () => choisirOutil('main');
+$('annuler').onclick = () => S.traits.pop();
+$('effacer').onclick = () => { S.traits = []; };
+majCouleurs(); choisirOutil('stylo');
+
+/* Pointeurs : un doigt dessine (ou déplace), deux doigts zooment ; la molette zoome sous le pointeur */
+const doigts = new Map();
+let pince = null, glisser = null, avertiDessin = false;
+function posToile(e) { const r = toile.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S.W, (e.clientY - r.top) / r.height * S.H]; }
+toile.addEventListener('pointerdown', e => {
+  toile.setPointerCapture(e.pointerId);
+  doigts.set(e.pointerId, posToile(e));
+  if (doigts.size === 2) {
+    if (S.trait) { S.trait = null; S.traits.pop(); }
+    const [a, b] = [...doigts.values()];
+    pince = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: S.z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], px: S.px, py: S.py };
+    glisser = null; return;
+  }
+  if (doigts.size > 2) return;
+  const [X, Y] = posToile(e);
+  if (S.outil === 'stylo') {
+    if (!L.enPause()) { L.pause(); setTimeout(majBoutonLecture, 60); }
+    const [x, y] = versVideo(X, Y);
+    S.trait = { c: S.couleur, w: 9 / S.z, p: [[x, y]] }; S.traits.push(S.trait);
+    if (!avertiDessin) { avertiDessin = true; montrerInfo(M.dessinEfface, 3500); }
+  } else glisser = { X, Y, px: S.px, py: S.py };
+});
+toile.addEventListener('pointermove', e => {
+  if (!doigts.has(e.pointerId)) return;
+  doigts.set(e.pointerId, posToile(e));
+  if (pince && doigts.size >= 2) {
+    const [a, b] = [...doigts.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    S.z = pince.z; S.px = pince.px + (m[0] - pince.m[0]); S.py = pince.py + (m[1] - pince.m[1]);
+    zoomer(pince.z * d / pince.d, m[0], m[1]);
+    return;
+  }
+  const [X, Y] = posToile(e);
+  if (S.trait) S.trait.p.push(versVideo(X, Y));
+  else if (glisser) { S.px = glisser.px + X - glisser.X; S.py = glisser.py + Y - glisser.Y; borner(); majYt(); }
+});
+function lever(e) {
+  doigts.delete(e.pointerId);
+  if (doigts.size < 2) pince = null;
+  if (doigts.size === 0) { S.trait = null; glisser = null; }
+}
+toile.addEventListener('pointerup', lever);
+toile.addEventListener('pointercancel', lever);
+toile.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [X, Y] = posToile(e);
+  zoomer(S.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), X, Y);
+}, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());   // Safari : pas de zoom de la page
+
+/* Clavier */
+addEventListener('keydown', e => {
+  if ($('studio').classList.contains('hidden') || e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  const k = e.key;
+  if (k === ' ') { e.preventDefault(); basculerLecture(); }
+  else if (k === 'ArrowLeft') L.aller(L.t() - 5);
+  else if (k === 'ArrowRight') L.aller(L.t() + 5);
+  else if (k === ',') { L.pause(); L.aller(L.t() - 1 / 30); }
+  else if (k === '.') { L.pause(); L.aller(L.t() + 1 / 30); }
+  else if (k === '+' || k === '=') zoomer(S.z * 1.5);
+  else if (k === '-') zoomer(S.z / 1.5);
+  else if (k === '0') zoomReset();
+  else if (k === 'd' || k === 'D') choisirOutil('stylo');
+  else if (k === 'h' || k === 'H') choisirOutil('main');
+  else if (k === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); S.traits.pop(); }
+});
+
+/* ───────────── Dessin de la scène, à chaque image ───────────── */
+function peindre() {
+  const W = S.W, H = S.H;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (S.mode === 'fichier') { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+  else ctx.clearRect(0, 0, W, H);
+
+  // La vue zoomée : vidéo et traits
+  ctx.setTransform(S.z, 0, 0, S.z, W / 2 + S.px - S.z * W / 2, H / 2 + S.py - S.z * H / 2);
+  if (S.mode === 'fichier' && video.videoWidth) {
+    const k = Math.min(W / video.videoWidth, H / video.videoHeight);
+    const w = video.videoWidth * k, h = video.videoHeight * k;
+    ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const t of S.traits) {
+    ctx.strokeStyle = t.c; ctx.lineWidth = t.w;
+    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4 / S.z;
+    ctx.beginPath();
+    t.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    if (t.p.length === 1) ctx.lineTo(t.p[0][0] + 0.01, t.p[0][1]);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+
+  // La caméra du coach, en bas à droite, hors zoom, en miroir
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const cv = S.camVideo;
+  if (S.camOn && cv && cv.videoWidth) {
+    const vertical = H > W;
+    const w = Math.round(W * (vertical ? 0.42 : 0.26)), h = Math.round(w * 3 / 4);
+    const m = Math.round(Math.min(W, H) * 0.03), x = W - w - m, y = H - h - m, r = 24;
+    const k = Math.max(w / cv.videoWidth, h / cv.videoHeight);
+    const sw = w / k, sh = h / k, sx = (cv.videoWidth - sw) / 2, sy = (cv.videoHeight - sh) / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 20;
+    arrondi(x, y, w, h, r); ctx.fillStyle = '#000'; ctx.fill();
+    ctx.shadowBlur = 0; ctx.clip();
+    ctx.translate(x + w, y); ctx.scale(-1, 1);
+    ctx.drawImage(cv, sx, sy, sw, sh, 0, 0, w, h);
+    ctx.restore();
+    arrondi(x, y, w, h, r); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+  }
+}
+function arrondi(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function boucle() {
+  if (S.mode) { peindre(); majPiste(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
+majBoutonLecture();
+
+/* ───────────── Enregistrement ───────────── */
+const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+const typeSortie = () => (window.MediaRecorder ? TYPES.find(t => MediaRecorder.isTypeSupported(t)) : null) || '';
+
+$('rec').onclick = () => (S.rec ? arreter() : demarrer());
+
+async function demarrer() {
+  preparerAudio(); brancherVideo(); brancherMicro();
+  if (!window.MediaRecorder) { montrerInfo(FR ? "Ce navigateur ne sait pas enregistrer. Essaie Chrome ou Safari à jour." : 'This browser cannot record. Try an up-to-date Chrome or Safari.', 6000); return; }
+  let flux, ecran = null;
+  if (S.mode === 'fichier') {
+    flux = new MediaStream([...toile.captureStream(30).getVideoTracks(), ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
+  } else {
+    if (!navigator.mediaDevices?.getDisplayMedia) { montrerInfo(M.ytIpad, 8000); return; }
+    montrerInfo(M.ytPartage, 6000);
+    try {
+      ecran = await navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: 'browser', frameRate: 30 }, audio: true,
+        preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude',
+      });
+    } catch (e) { montrerInfo(M.ytRefus, 3000); return; }
+    const piste = ecran.getVideoTracks()[0];
+    // Chrome : on recadre sur la scène, sans les barres d'outils
+    try { if (window.CropTarget && piste.cropTo) await piste.cropTo(await CropTarget.fromElement(scene)); } catch (e) {}
+    if (audio && ecran.getAudioTracks().length) audio.createMediaStreamSource(new MediaStream(ecran.getAudioTracks())).connect(audioSortie);
+    flux = new MediaStream([piste, ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
+    piste.onended = () => S.rec && arreter();
+  }
+  await decompte();
+  $('info').classList.add('hidden');
+  const type = typeSortie();
+  S.morceaux = [];
+  S.rec = new MediaRecorder(flux, { mimeType: type || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 });
+  S.rec.ondataavailable = e => e.data.size && S.morceaux.push(e.data);
+  S.rec.onstop = () => { ecran && ecran.getTracks().forEach(t => t.stop()); finir(S.rec.mimeType || type); };
+  S.rec.start(1000);
+  S.recDebut = Date.now();
+  $('rec').classList.add('encours'); $('rec-txt').textContent = T.terminer || 'Terminer';
+  $('chrono').classList.remove('hidden');
+  ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = true));
+}
+function decompte() {
+  return new Promise(res => {
+    const el = $('decompte'); let n = 3;
+    el.classList.remove('hidden'); el.textContent = n;
+    const i = setInterval(() => {
+      n--; if (n > 0) { el.textContent = n; return; }
+      clearInterval(i); el.classList.add('hidden'); res();
+    }, 800);
+  });
+}
+function arreter() { if (S.rec && S.rec.state !== 'inactive') S.rec.stop(); L.pause(); }
+function finir(type) {
+  const mp4 = /mp4/.test(type);
+  const blob = new Blob(S.morceaux, { type: mp4 ? 'video/mp4' : 'video/webm' });
+  const n = new Date(), d2 = x => String(x).padStart(2, '0');
+  const date = `${n.getFullYear()}-${d2(n.getMonth() + 1)}-${d2(n.getDate())}-${d2(n.getHours())}h${d2(n.getMinutes())}`;
+  S.fichierSortie = new File([blob], `analyse-pov-${date}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type });
+  S.rec = null;
+  $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
+  $('chrono').classList.add('hidden');
+  ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = false));
+  $('apercu').src = URL.createObjectURL(blob);
+  $('note-format').textContent = mp4 ? '' : M.webm;
+  const peutPartager = navigator.canShare && navigator.canShare({ files: [S.fichierSortie] });
+  $('partager').classList.toggle('hidden', !peutPartager);
+  if (!peutPartager) $('note-format').textContent = (M.partageAbsent + ' ' + $('note-format').textContent).trim();
+  $('resultat').classList.remove('hidden');
+}
+$('telecharger').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(S.fichierSortie); a.download = S.fichierSortie.name;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('partager').onclick = async () => {
+  try { await navigator.share({ files: [S.fichierSortie], title: T.titre || 'Analyse POV' }); } catch (e) {}
+};
+$('refaire').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); };
+
+/* ───────────── Messages ───────────── */
+let infoMinuteur = 0;
+function montrerInfo(txt, ms) {
+  const el = $('info'); el.textContent = txt; el.classList.remove('hidden');
+  clearTimeout(infoMinuteur); infoMinuteur = setTimeout(() => el.classList.add('hidden'), ms);
+}
+</script>
+</body>
+</html>
