@@ -13,10 +13,11 @@
   Eoki Tools · le hub (OPT-1604, Alexis le 04/12/2026 : « une page qui me permette d'accéder à tous mes tools »).
   Deux groupes : les outils pour les coachs (ceux qu'Alexis partage, avec « Copier le lien ») et ses outils internes
   (ils tournent sur son Mac). Un nouvel outil = une ligne dans OUTILS, plus bas : la page se construit
-  seule à partir de cette liste. Un outil interne a son nom eoki.app en https et le port de son service
-  (https://crm.competitors.eoki.app:3008), jamais localhost : Alexis l'ouvre aussi depuis son iPhone (04/12), Tailscale allumé.
-  Le nom pointe sur l'adresse Tailscale du Mac et le proxy TLS du Mac (outils/proxy-tls de l'instance Paperclip,
-  OPT-1625, 05/12) présente le certificat (*.eoki.app, et chaque nom plus profond de ses routes). Jamais « http://xxx.eoki.app » : tout le domaine .app est en
+  seule à partir de cette liste. Un outil interne vit sous https://hub.eoki.app/<chemin>/ (Alexis, 05/12 : « tout
+  derrière hub.eoki.app », puis « /crm-competitors, /crm-coachs, /strat… »), sans port, jamais localhost : Alexis
+  l'ouvre aussi depuis son iPhone, Tailscale allumé. hub.eoki.app pointe sur l'adresse Tailscale du Mac ; le proxy TLS
+  du Mac (outils/proxy-tls de l'instance Paperclip, section « hub » de routes.json) sert cette page à la racine et
+  chaque outil sous son chemin. Jamais « http://xxx.eoki.app » : tout le domaine .app est en
   HSTS préchargé, les navigateurs forcent https sans repli, et un service sans TLS ne répond pas. La page refuse
   d'afficher un lien localhost ou un lien http vers un nom .app. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
   Chrome demande l'autorisation d'accéder au réseau local, une fenêtre à chaque ouverture pour rien.
@@ -83,11 +84,11 @@ const OUTILS = [
   { groupe:'coachs',  nom:'Analyse POV', desc:'Commenter sa vidéo face caméra, dessiner, zoomer, exporter.',
     url:'https://alexisbogroff.github.io/dance-mockup/pov/', icone:'camera' },
   { groupe:'interne', nom:'Stratégie', desc:'La fiche stratégique : toutes les idées notées, rangées par rubrique.',
-    url:'https://strategie.eoki.app:3009/', icone:'cible' },
+    url:'https://hub.eoki.app/strategie/', icone:'cible' },
   { groupe:'interne', nom:'CRM des coachs', desc:'Le suivi de la prospection.',
-    url:'https://crm.coachs.eoki.app:3007/', icone:'gens' },
+    url:'https://hub.eoki.app/crm-coachs/', icone:'gens' },
   { groupe:'interne', nom:'CRM concurrence', desc:'Concurrents, pubs, avis, créas, économie, finances.',
-    url:'https://crm.competitors.eoki.app:3008/', icone:'radar' },
+    url:'https://hub.eoki.app/crm-competitors/', icone:'radar' },
 ];
 
 const GROUPES = [
@@ -104,6 +105,8 @@ const ICONES = {
 };
 
 // Garde : un lien localhost ne s'ouvre pas depuis l'iPhone. On l'écarte et on le dit dans la console.
+// Un outil interne hors de https://hub.eoki.app/ est signalé (il reste affiché) : il manque sa ligne dans routes.json.
+OUTILS.filter(o => o.groupe === 'interne' && !o.url.startsWith('https://hub.eoki.app/')).forEach(o => console.warn(`Eoki Tools : « ${o.nom} » n'est pas sous https://hub.eoki.app/ : lui donner un chemin dans la section hub de routes.json (proxy TLS).`));
 const LOCAL = /^https?:\/\/(localhost|127\.|0\.0\.0\.0)/i;
 const HTTP_APP = /^http:\/\/[^/]*\.app(:|\/|$)/i; // .app est HSTS préchargé : http n'y marche jamais.
 OUTILS.filter(o => LOCAL.test(o.url)).forEach(o => console.error(`Eoki Tools : « ${o.nom} » a une adresse localhost, à remplacer par son adresse Tailscale.`));
