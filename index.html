@@ -89,7 +89,7 @@ for (const [id] of STATES) {
 // Sur le téléphone, l'écran prend toute la largeur (440 pt sur un 16 Pro Max : ×1,13) et toute la hauteur disponible.
 function fit() {
   const W = innerWidth, H = innerHeight;
-  let s = coarse ? W / 390 : Math.min(1, (H - 48) / 844, (W - 40) / 390);
+  let s = coarse ? W / 390 : Math.min(1, (H - 130) / 844, (W - 40) / 390); // 130 : de la place sous l'iPhone pour le bouton du hub (hub-lien.js)
   // Dans Safari, les barres du navigateur prennent de la hauteur : la page défile un peu (les barres se replient).
   // Depuis l'icône de l'écran d'accueil, l'écran tient entier (956 pt = 847 × 1,13).
   const tall = coarse && H / s < 834;
@@ -194,4 +194,5 @@ $("#go").onclick = () => { localStorage.setItem("sl8-seen", "1"); closeOver(); }
 const h0 = location.hash.slice(1);
 show(frames[h0] ? h0 : "p1", 0);
 if (!localStorage.getItem("sl8-seen") || !frames[h0]) $("#help").classList.add("on");
-</script></body></html>
+</script>
+<script src="hub-lien.js" data-hub="hub/"></script></body></html>
