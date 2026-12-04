@@ -101,7 +101,8 @@
   #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
   #toile.sur-cam { cursor:grab; }
   #toile.cam-glisse { cursor:grabbing; }
-  #video { position:absolute; width:2px; height:2px; opacity:0; pointer-events:none; }
+  /* La vidéo est sous la toile, à sa taille : iOS ne décode pas toujours les images d'une vidéo minuscule ou invisible */
+  #video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
   #piste { flex:1; min-width:0; height:28px; }
   /* Les couleurs : les deux dernières utilisées, et un rond qui ouvre la palette (Alexis, 04/12) */
   #pinceau { position:relative; }
@@ -221,11 +222,11 @@
 
   <div id="zone">
     <div id="scene">
+      <video id="video" playsinline preload="auto"></video>
       <canvas id="toile" class="stylo"></canvas>
     </div>
     <div id="decompte" class="hidden"></div>
     <div id="info" class="hidden"></div>
-    <video id="video" playsinline preload="auto"></video>
   </div>
 
   <div id="bas">
@@ -311,7 +312,8 @@ if (!FR) document.documentElement.lang = 'en';
 
 /* ───────────── Raccourcis ───────────── */
 const $ = id => document.getElementById(id);
-const video = $('video'), toile = $('toile'), ctx = toile.getContext('2d'), scene = $('scene'), zone = $('zone');
+let video = $('video');
+const toile = $('toile'), ctx = toile.getContext('2d'), scene = $('scene'), zone = $('zone');
 const ICONE_PLAY = '<svg class="ico" viewBox="0 0 24 24"><path class="solid" d="M7 4.5v15l12.5-7.5z"/></svg>';
 const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="solid" x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
 const ICONE_SON = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>';
@@ -337,7 +339,11 @@ const S = {
 /* ───────────── Lecteur ───────────── */
 const L = {
   pause() { video.pause(); },
-  play() { S.traits = []; video.play().catch(() => {}); },
+  play() {
+    S.traits = []; S.errLecture = ''; S.garde = { t: video.currentTime, depuis: performance.now() };
+    const p = video.play();
+    if (p) p.catch(e => { S.errLecture = e.name; montrerInfo((FR ? 'La vidéo ne démarre pas. ' : 'The video does not start. ') + '[' + diagnostic() + ']', 12000); });
+  },
   enPause() { return video.paused; },
   t() { return video.currentTime || 0; },
   d() { return isFinite(video.duration) ? video.duration : 0; },
@@ -349,12 +355,40 @@ const L = {
 $('choisir').onclick = () => $('fichier').click();
 $('fichier').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
-  preparerAudio();
-  S.mode = 'fichier';
-  video.src = URL.createObjectURL(f);
-  video.onloadedmetadata = () => ouvrirStudio();
-  video.onerror = () => { $('erreur').textContent = FR ? 'Ce fichier ne se lit pas dans le navigateur.' : 'This file cannot be played in the browser.'; };
+  e.target.value = '';
+  S.fichier = f; S.secours = false;
+  installerVideo(0);
 };
+/* Un élément vidéo neuf pour le fichier choisi (et pour la relance, voir surveiller()). Sur iPhone (OPT-1604, 04/12 : écran
+   noir, lecture qui ne part pas), l'élément est neuf à chaque fois, l'adresse d'avant est libérée, le chargement est
+   demandé explicitement, et on se place juste après 0 pour qu'iOS décode la première image au lieu de laisser du noir. */
+function installerVideo(t0) {
+  const ancien = video, v = document.createElement('video');
+  v.id = 'video'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'auto';
+  v.muted = SON.coupe; v.volume = SON.video;
+  try { ancien.pause(); ancien.removeAttribute('src'); ancien.load(); } catch (e) {}
+  if (S.url) URL.revokeObjectURL(S.url);
+  ancien.replaceWith(v); video = v; videoBranchee = false;
+  v.onpause = majBoutonLecture;
+  v.onplay = () => { S.traits = []; majBoutonLecture(); };
+  v.onloadedmetadata = () => {
+    v.playbackRate = VITESSES[S.vitesse];
+    try { v.currentTime = Math.max(0.001, t0 || 0); } catch (e) {}
+    if (!S.mode) { S.mode = 'fichier'; ouvrirStudio(); }
+  };
+  v.onerror = () => {
+    const txt = (FR ? 'Ce fichier ne se lit pas dans le navigateur.' : 'This file cannot be played in the browser.') + ' [' + diagnostic() + ']';
+    if (S.mode) montrerInfo(txt, 12000); else $('erreur').textContent = txt;
+  };
+  S.url = URL.createObjectURL(S.fichier); v.src = S.url; v.load();
+}
+/* Ce qu'on sait de la vidéo, en une ligne : à recopier si quelque chose bloque encore */
+function diagnostic() {
+  const f = S.fichier || {}, v = video;
+  return [`rs${v.readyState}`, `ns${v.networkState}`, v.error ? `err${v.error.code}` : '', `${v.videoWidth}x${v.videoHeight}`,
+    `audio:${audio ? audio.state : '-'}`, videoBranchee ? 'wa' : '', S.secours ? 'secours' : '',
+    (f.type || '?'), Math.round((f.size || 0) / 1e6) + 'Mo', S.errLecture || ''].filter(Boolean).join(' ');
+}
 /* ───────────── Studio ───────────── */
 function ouvrirStudio() {
   $('accueil').classList.add('hidden');
@@ -421,7 +455,9 @@ function analyseur(noeud) { const a = audio.createAnalyser(); a.fftSize = 512; n
 function preparerAudio() {
   if (audio) { audio.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  audio = new AC(); audioSortie = audio.createMediaStreamDestination();
+  audio = new AC();
+  audio.onstatechange = () => { if (audio.state === 'running' && !video.paused) brancherVideo(); };
+  audioSortie = audio.createMediaStreamDestination();
   melange = audio.createGain();
   const lim = audio.createDynamicsCompressor();
   lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.2;
@@ -431,7 +467,10 @@ function preparerAudio() {
   audio.resume(); majSon();
 }
 function brancherVideo() {
-  if (!audio || videoBranchee || !S.mode) return;
+  // Seulement si le son de la page tourne vraiment : sur iPhone, une vidéo reliée à un son suspendu ou interrompu (par la
+  // caméra, un appel, l'app passée en arrière-plan) peut rester bloquée, image noire, curseur immobile. Après une relance,
+  // la vidéo garde son propre son (S.secours).
+  if (!audio || videoBranchee || !S.mode || S.secours || audio.state !== 'running') return;
   try { audio.createMediaElementSource(video).connect(gainVideo); videoBranchee = true; video.muted = false; video.volume = 1; } catch (e) {}
 }
 function brancherMicro() {
@@ -474,7 +513,10 @@ majSon();
 /* ───────────── Lecture ───────────── */
 function majBoutonLecture() { $('lecture').innerHTML = L.enPause() ? ICONE_PLAY : ICONE_PAUSE; }
 $('lecture').onclick = basculerLecture;
-function basculerLecture() { brancherVideo(); audio && audio.resume(); L.enPause() ? L.play() : L.pause(); setTimeout(majBoutonLecture, 60); }
+function basculerLecture() {
+  preparerAudio(); brancherVideo(); brancherMicro();
+  L.enPause() ? L.play() : L.pause(); setTimeout(majBoutonLecture, 60);
+}
 $('moins5').onclick = () => L.aller(L.t() - 5);
 $('plus5').onclick = () => L.aller(L.t() + 5);
 $('vitesse').onclick = () => {
@@ -482,8 +524,6 @@ $('vitesse').onclick = () => {
   L.vitesse(VITESSES[S.vitesse]);
   $('vitesse').textContent = VITESSES[S.vitesse] + '×';
 };
-video.onpause = majBoutonLecture;
-video.onplay = () => { S.traits = []; majBoutonLecture(); };
 let glisse = false;
 $('piste').oninput = e => { glisse = true; L.aller(+e.target.value); };
 $('piste').onchange = () => { glisse = false; $('piste').blur(); };
@@ -748,8 +788,26 @@ function peindreMarque(W, H) {
   ctx.drawImage(nom, m + wb + h * 0.12, m + (h - hn) / 2 + h * 0.04, wn, hn);
   ctx.restore();
 }
+/* La garde : si la vidéo est censée jouer mais que son temps n'avance plus depuis 2,5 s, on la recharge à l'endroit où elle
+   était, sans la relier au son de la page, et on demande de toucher lecture (iOS ne relance pas une vidéo sonore sans
+   un toucher). Si ça bloque encore, le message donne le diagnostic. */
+function surveiller() {
+  const g = S.garde;
+  if (!g || video.paused || video.ended || video.seeking) { if (g) { g.t = video.currentTime; g.depuis = performance.now(); } return; }
+  if (video.currentTime !== g.t) { g.t = video.currentTime; g.depuis = performance.now(); return; }
+  if (performance.now() - g.depuis < 2500) return;
+  S.garde = null;
+  if (!S.secours && !S.rec) {
+    const diag = diagnostic();
+    S.secours = true; installerVideo(g.t); majBoutonLecture();
+    montrerInfo((FR ? 'La vidéo s\'était bloquée : rechargée. Touche ▶ pour relancer.' : 'The video got stuck and was reloaded. Tap ▶ to play.') + ' [' + diag + ']', 10000);
+  } else {
+    L.pause();
+    montrerInfo((FR ? 'La vidéo reste bloquée. Envoie cette ligne à Alexis : ' : 'The video is still stuck. Send this line to Alexis: ') + '[' + diagnostic() + ']', 20000);
+  }
+}
 function boucle() {
-  if (S.mode) { peindre(); majPiste(); majNiveaux(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
+  if (S.mode) { surveiller(); peindre(); majPiste(); majNiveaux(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
