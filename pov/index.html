@@ -107,7 +107,7 @@
   .groupe .trait { width:1px; height:22px; margin:0 4px; background:var(--sep); }
   .sep { flex:1; }
   #zone { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  #scene { position:relative; background:#000; overflow:hidden; touch-action:none; border-radius:14px;
+  #scene { position:relative; isolation:isolate; background:#000; overflow:hidden; touch-action:none; border-radius:14px;
     box-shadow:0 0 0 1px var(--edge); }
   #yt { position:absolute; inset:0; transform-origin:50% 50%; }
   #yt iframe, #yt > div { width:100%; height:100%; border:0; pointer-events:none; }
@@ -250,9 +250,10 @@
     <div id="scene">
       <div id="yt" class="hidden cache"><div id="yt-lecteur"></div><div id="yt-cache" data-t="chargement">Chargement…</div></div>
       <canvas id="toile" class="stylo"></canvas>
-      <div id="decompte" class="hidden"></div>
-      <div id="info" class="hidden"></div>
     </div>
+    <!-- hors de la scène : ni le décompte ni les messages ne doivent finir dans la vidéo filmée d'un lien YouTube -->
+    <div id="decompte" class="hidden"></div>
+    <div id="info" class="hidden"></div>
     <video id="video" playsinline preload="auto"></video>
   </div>
 
@@ -327,8 +328,9 @@ const M = {
   lienInvalide: FR ? "Ce lien n'est pas un lien YouTube." : 'This is not a YouTube link.',
   ytErreur: FR ? "YouTube refuse de lire cette vidéo ici (le propriétaire a désactivé l'intégration). Télécharge-la et importe le fichier." : 'YouTube will not play this video here (embedding is disabled). Download it and import the file.',
   camRefus: FR ? "Caméra ou micro refusés : autorise-les dans le navigateur (icône à gauche de l'adresse)." : 'Camera or microphone blocked: allow them in the browser (icon left of the address bar).',
-  ytIpad: FR ? "Sur cet appareil, une vidéo YouTube ne peut pas être enregistrée. Télécharge la vidéo, puis importe le fichier." : 'On this device a YouTube video cannot be recorded. Download the video, then import the file.',
-  ytPartage: FR ? 'Choisis « Cet onglet » et coche « Partager aussi le son de l\'onglet ».' : 'Pick "This tab" and tick "Also share tab audio".',
+  ytIpad: FR ? "Ici, une vidéo YouTube ne peut pas être enregistrée sans filmer tout l'écran. Ouvre l'outil dans Chrome ou Edge sur ordinateur, ou importe le fichier de la vidéo : ça marche partout." : 'Here a YouTube video cannot be recorded without filming the whole screen. Open the tool in Chrome or Edge on a computer, or import the video file: that works everywhere.',
+  ytPartage: FR ? 'Dans la fenêtre, garde « Cet onglet » et le son de l\'onglet, puis « Partager ». Seule la vidéo est filmée.' : 'In the dialog, keep "This tab" and tab audio, then "Share". Only the video is filmed.',
+  ytPasOnglet: FR ? "Il faut partager cet onglet, pas l'écran ni une fenêtre : sinon tout l'écran serait filmé. Relance « Enregistrer » et choisis « Cet onglet »." : 'Share this tab, not the screen or a window: otherwise the whole screen would be filmed. Press Record again and pick "This tab".',
   ytRefus: FR ? "Enregistrement annulé." : 'Recording cancelled.',
   webm: FR ? "Ce navigateur enregistre en .webm, que certains réseaux refusent. Si l'envoi échoue, enregistre depuis Safari, ou convertis en .mp4." : 'This browser records .webm, which some networks refuse. If the upload fails, record from Safari, or convert to .mp4.',
   partageAbsent: FR ? "Le partage direct n'existe pas sur ce navigateur : télécharge la vidéo, puis publie-la depuis le réseau de ton choix." : 'Direct sharing is not available in this browser: download the video, then post it from the network of your choice.',
@@ -344,6 +346,10 @@ if (!FR) document.documentElement.lang = 'en';
 
 /* ───────────── Raccourcis ───────────── */
 const $ = id => document.getElementById(id);
+/* Un lien YouTube s'enregistre en filmant l'onglet, recadré sur la scène (YouTube interdit de copier son image).
+   Seuls Chrome et Edge savent recadrer ; ailleurs, on filmerait tout l'écran (Alexis, 04/12 : « ça record tout le
+   screen, ça va pas du tout »). Sans recadrage possible, on refuse plutôt que de filmer l'écran. */
+const ytEnregistrable = () => !!(navigator.mediaDevices?.getDisplayMedia && (window.RestrictionTarget || window.CropTarget));
 const video = $('video'), toile = $('toile'), ctx = toile.getContext('2d'), scene = $('scene'), zone = $('zone');
 const ICONE_PLAY = '<svg class="ico" viewBox="0 0 24 24"><path class="solid" d="M7 4.5v15l12.5-7.5z"/></svg>';
 const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="solid" x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
@@ -448,7 +454,7 @@ function ouvrirStudio() {
   $('yt').classList.toggle('hidden', S.mode !== 'yt');
   appliquerFormat(S.format);
   allumerCamera();
-  if (S.mode === 'yt' && !navigator.mediaDevices?.getDisplayMedia) montrerInfo(M.ytIpad, 8000);
+  if (S.mode === 'yt' && !ytEnregistrable()) montrerInfo(M.ytIpad, 9000);
   else setTimeout(() => montrerInfo(M.gestes, 5000), 600);
 }
 $('retour').onclick = () => { if (S.rec) return; location.reload(); };
@@ -868,17 +874,17 @@ async function demarrer() {
   if (S.mode === 'fichier') {
     flux = new MediaStream([...toile.captureStream(30).getVideoTracks(), ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
   } else {
-    if (!navigator.mediaDevices?.getDisplayMedia) { montrerInfo(M.ytIpad, 8000); return; }
+    if (!ytEnregistrable()) { montrerInfo(M.ytIpad, 9000); return; }
     montrerInfo(M.ytPartage, 6000);
     try {
       ecran = await navigator.mediaDevices.getDisplayMedia({
         video: { displaySurface: 'browser', frameRate: 30 }, audio: true,
         preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude',
+        monitorTypeSurfaces: 'exclude', systemAudio: 'exclude',
       });
     } catch (e) { montrerInfo(M.ytRefus, 3000); return; }
     const piste = ecran.getVideoTracks()[0];
-    // Chrome : on recadre sur la scène, sans les barres d'outils
-    try { if (window.CropTarget && piste.cropTo) await piste.cropTo(await CropTarget.fromElement(scene)); } catch (e) {}
+    if (!(await recadrerSurScene(piste))) { ecran.getTracks().forEach(t => t.stop()); montrerInfo(M.ytPasOnglet, 8000); return; }
     if (audio && ecran.getAudioTracks().length) {
       // le son de l'onglet (YouTube) : vers l'enregistrement seulement, il sort déjà des haut-parleurs
       const src = audio.createMediaStreamSource(new MediaStream(ecran.getAudioTracks()));
@@ -899,6 +905,16 @@ async function demarrer() {
   $('rec').classList.add('encours'); $('rec-txt').textContent = T.terminer || 'Terminer';
   $('chrono').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = true));
+}
+/* Ne garder que la scène : d'abord la capture d'élément (Chrome 132+, rien de ce qui passe par-dessus n'est filmé),
+   sinon le recadrage de région. Les deux échouent si l'utilisateur a partagé l'écran, une fenêtre ou un autre onglet :
+   on refuse alors d'enregistrer. */
+async function recadrerSurScene(piste) {
+  const surface = piste.getSettings?.().displaySurface;
+  if (surface && surface !== 'browser') return false;
+  try { if (window.RestrictionTarget && piste.restrictTo) { await piste.restrictTo(await RestrictionTarget.fromElement(scene)); return true; } } catch (e) {}
+  try { if (window.CropTarget && piste.cropTo) { await piste.cropTo(await CropTarget.fromElement(scene)); return true; } } catch (e) {}
+  return false;
 }
 function decompte() {
   return new Promise(res => {
