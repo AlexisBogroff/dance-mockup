@@ -8,16 +8,13 @@
 <title>Eoki Tools · Analyse POV</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-8%20-6%20176%20146%22%3E%3Cg%20transform%3D%22translate%2810.249%20-1.17%29%20scale%280.872%29%22%3E%3Cpath%20fill%3D%22%234D6BFF%22%20d%3D%22M66%2016H94C132.88%2016%20148%2031.12%20148%2070V68C148%20106.88%20132.88%20122%2094%20122H124Q125%20138.8%20128%20150Q99.8%20137.4%2080%20122H66C27.12%20122%2012%20106.88%2012%2068V70C12%2031.12%2027.12%2016%2066%2016Z%22/%3E%3Cg%20transform%3D%22translate%2811.245%200%29%20skewX%28-9%29%22%3E%3Crect%20x%3D%2255.5%22%20y%3D%2250%22%20width%3D%2215%22%20height%3D%2242%22%20rx%3D%227.5%22%20fill%3D%22%23FFFFFF%22/%3E%3Crect%20x%3D%2289.5%22%20y%3D%2250%22%20width%3D%2215%22%20height%3D%2242%22%20rx%3D%227.5%22%20fill%3D%22%23FFFFFF%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <!--
-  Eoki Tools · Analyse POV (OPT-1604, Alexis le 04/12/2026 ; 2e tour le 04/12 : vertical par défaut, son de la vidéo
-  coupable et volumes voix / vidéo réglables même pendant l'enregistrement, design et marque de l'app Eoki) : le coach importe une vidéo de lui (fichier ou lien YouTube),
-  la commente face caméra (sa caméra en bas à droite), dessine, zoome, puis exporte et partage.
-  Page seule, sans compte ni serveur : tout se passe dans le navigateur, rien n'est envoyé nulle part.
-
-  Deux chemins d'enregistrement :
-  - fichier : la vidéo, les dessins et la caméra sont peints dans un seul <canvas>, enregistré tel quel
-    (marche sur ordinateur, iPad et téléphone) ;
-  - YouTube : la vidéo YouTube ne peut pas être peinte dans un canvas (autre origine) ; on enregistre donc
-    l'onglet lui-même, recadré sur la scène (Chrome / Edge sur ordinateur).
+  Eoki Tools · Analyse POV (OPT-1604, Alexis le 04/12/2026) : le coach importe un fichier vidéo de lui, la commente face
+  caméra (sa caméra en bas à droite, déplaçable), dessine, zoome, puis exporte et partage. Page seule, sans compte ni
+  serveur : tout se passe dans le navigateur, rien n'est envoyé nulle part. La vidéo, les dessins et la caméra sont
+  peints dans un seul <canvas>, enregistré tel quel : seule l'image de l'outil est filmée, jamais l'écran.
+  Plus de lien YouTube (Alexis, 04/12 : « retire la possibilité de lien via YouTube ») : YouTube interdit de peindre
+  son image dans un canvas, il fallait filmer l'onglet, et selon le navigateur tout l'écran partait dans la vidéo.
+  Plus de bouton plein écran non plus (Alexis, 04/12 : « il ne sert à rien »).
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,21 +64,13 @@
   .carte h1 { font:700 34px/41px var(--sfd); letter-spacing:-.012em; margin:14px 0 0; }
   .carte p { margin:0 0 10px; color:var(--t2); font:400 17px/22px var(--sf); }
   .gros { height:50px; width:100%; font-size:17px; padding:0 22px; }
-  .ou { text-align:center; color:var(--t3); font:600 13px var(--sf); letter-spacing:0; margin-top:4px; }
-  .ligne { display:flex; gap:8px; }
-  .ligne .gros { width:auto; }
-  input[type=url] { flex:1; min-width:0; height:52px; border-radius:14px; border:0; background:var(--pane);
-    box-shadow:inset 0 0 0 1px var(--edge); color:var(--t1); font:400 17px var(--sf); letter-spacing:-.022em; padding:0 16px;
-    -webkit-user-select:text; user-select:text; }
-  input[type=url]::placeholder { color:var(--t3); }
-  input[type=url]:focus { outline:none; box-shadow:0 0 0 2px var(--acc); }
   .erreur { color:var(--red-t); font-size:15px; min-height:18px; }
   .carte .petit { font-size:13px; line-height:18px; color:var(--t3); letter-spacing:0; }
 
   /* Studio */
   #studio { height:100%; display:flex; flex-direction:column; }
   /* En haut, trois zones (Alexis, 04/12 : « mieux organisé ») : à gauche le retour et la marque ; au centre le format ;
-     à droite le dessin (couleurs, annuler, effacer), le zoom d'origine quand on a zoomé, puis caméra et plein écran. */
+     à droite le dessin (couleurs, annuler, effacer), le zoom d'origine quand on a zoomé, puis la caméra. */
   #haut { flex:none; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; padding:8px 12px;
     padding-top:max(8px, env(safe-area-inset-top)); }
   #haut .g, #haut .d { display:flex; align-items:center; gap:8px; min-width:0; }
@@ -109,16 +98,6 @@
   #zone { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; }
   #scene { position:relative; isolation:isolate; background:#000; overflow:hidden; touch-action:none; border-radius:14px;
     box-shadow:0 0 0 1px var(--edge); }
-  #yt { position:absolute; inset:0; transform-origin:50% 50%; }
-  #yt iframe, #yt > div { width:100%; height:100%; border:0; pointer-events:none; }
-  /* Le lecteur dépasse le cadre en haut et en bas : le titre et « partager » de YouTube tombent hors
-     de l'image (la vidéo, calée sur la largeur, ne bouge pas) */
-  #yt iframe { position:absolute; left:0; top:-72px; height:calc(100% + 144px); }
-  /* Rien de YouTube sur l'image (Alexis, 04/12) : son écran de départ (gros bouton rouge, titre,
-     « Regarder sur YouTube ») et sa fin (vidéos suggérées) restent sous un cache noir */
-  #yt-cache { position:absolute; inset:0; background:#000; display:flex; align-items:center; justify-content:center;
-    color:var(--t3); font:600 15px var(--sf); }
-  #yt:not(.cache) #yt-cache { display:none; }
   #toile { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
   #toile.sur-cam { cursor:grab; }
   #toile.cam-glisse { cursor:grabbing; }
@@ -148,7 +127,7 @@
     box-shadow:inset 0 0 0 1px var(--edge); padding:10px 16px; border-radius:20px; font-size:15px; max-width:90%;
     text-align:center; pointer-events:none; }
 
-  /* Le son : une ligne de la barre du bas, jamais sur la vidéo (un lien YouTube s'enregistre en filmant l'onglet) */
+  /* Le son : une ligne de la barre du bas, jamais sur la vidéo */
   #mix { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:10px 16px;
     border-radius:26px; background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); }
   .curseur { flex:1; min-width:220px; display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:4px 10px; }
@@ -168,7 +147,7 @@
   .reseaux { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
   .reseaux button { height:40px; padding:0 16px; }
   button.plain { background:none; box-shadow:none; color:var(--acc-t); }
-  /* Rien ne se chevauche, de l'iPhone (360 px) à l'ordinateur (Alexis, 04/12) : contrôlé par tests/pov-chevauchement.mjs */
+  /* Rien ne se chevauche, de l'iPhone (360 px) à l'ordinateur (Alexis, 04/12) : contrôlé par pov/controle-chevauchement.mjs */
   @media (max-width:1100px) { #haut { grid-template-columns:auto auto 1fr; } #zreset span { display:none; } #zreset { width:44px; padding:0; } }
   @media (max-width:820px) { #haut .marque { display:none; } }
   @media (max-width:600px) { #rec-txt { display:none; } #rec { padding:0 18px; } }
@@ -202,11 +181,6 @@
     <p data-t="intro">Importe une vidéo de toi, puis commente-la face caméra : tu dessines, tu zoomes, tu ralentis. À la fin, tu exportes et tu partages.</p>
     <button class="gros primary" id="choisir" data-t="choisir">Choisir une vidéo</button>
     <input type="file" id="fichier" accept="video/*" class="hidden">
-    <div class="ou" data-t="ou">ou un lien YouTube</div>
-    <div class="ligne">
-      <input type="url" id="lien" placeholder="https://youtube.com/watch?v=…" autocomplete="off">
-      <button class="gros" id="charger" data-t="charger">Charger</button>
-    </div>
     <div class="erreur" id="erreur"></div>
     <p class="petit" data-t="prive">Rien n'est envoyé : la vidéo et l'enregistrement restent sur ton appareil.</p>
   </div>
@@ -241,17 +215,14 @@
     </div>
     <div class="groupe" id="g-cam">
       <button class="rond" id="cam" title="Caméra" aria-label="Caméra"><svg class="ico" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
-      <button class="rond" id="plein" title="Plein écran" aria-label="Plein écran"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3"/></svg></button>
     </div>
    </div>
   </div>
 
   <div id="zone">
     <div id="scene">
-      <div id="yt" class="hidden cache"><div id="yt-lecteur"></div><div id="yt-cache" data-t="chargement">Chargement…</div></div>
       <canvas id="toile" class="stylo"></canvas>
     </div>
-    <!-- hors de la scène : ni le décompte ni les messages ne doivent finir dans la vidéo filmée d'un lien YouTube -->
     <div id="decompte" class="hidden"></div>
     <div id="info" class="hidden"></div>
     <video id="video" playsinline preload="auto"></video>
@@ -316,22 +287,16 @@
 /* ───────────── Langue : français, sinon anglais ───────────── */
 const FR = (navigator.language || 'fr').toLowerCase().startsWith('fr');
 const T = FR ? {} : {
-  titre: 'POV analysis', choisir: 'Choose a video', ou: 'or a YouTube link', charger: 'Load',
+  titre: 'POV analysis', choisir: 'Choose a video',
   intro: 'Import a video of yourself, then comment on it to camera: draw, zoom, slow down. When you are done, export and share.',
   prive: 'Nothing is uploaded: the video and the recording stay on your device.',
   paysage: 'Landscape', vertical: 'Vertical', enregistrer: 'Record', terminer: 'Stop',
   pret: 'Your video is ready', partager: 'Share', telecharger: 'Download', refaire: 'Back to the video',
-  taVoix: 'Your voice', chargement: 'Loading…', sonVideo: 'Video sound', origine: 'Original size',
+  taVoix: 'Your voice', sonVideo: 'Video sound', origine: 'Original size',
   astuceMix: 'Both settings also apply while recording. If the music drowns out your voice, turn your voice up or the video down.',
 };
 const M = {
-  lienInvalide: FR ? "Ce lien n'est pas un lien YouTube." : 'This is not a YouTube link.',
-  ytErreur: FR ? "YouTube refuse de lire cette vidéo ici (le propriétaire a désactivé l'intégration). Télécharge-la et importe le fichier." : 'YouTube will not play this video here (embedding is disabled). Download it and import the file.',
   camRefus: FR ? "Caméra ou micro refusés : autorise-les dans le navigateur (icône à gauche de l'adresse)." : 'Camera or microphone blocked: allow them in the browser (icon left of the address bar).',
-  ytIpad: FR ? "Ici, une vidéo YouTube ne peut pas être enregistrée sans filmer tout l'écran. Ouvre l'outil dans Chrome ou Edge sur ordinateur, ou importe le fichier de la vidéo : ça marche partout." : 'Here a YouTube video cannot be recorded without filming the whole screen. Open the tool in Chrome or Edge on a computer, or import the video file: that works everywhere.',
-  ytPartage: FR ? 'Dans la fenêtre, garde « Cet onglet » et le son de l\'onglet, puis « Partager ». Seule la vidéo est filmée.' : 'In the dialog, keep "This tab" and tab audio, then "Share". Only the video is filmed.',
-  ytPasOnglet: FR ? "Il faut partager cet onglet, pas l'écran ni une fenêtre : sinon tout l'écran serait filmé. Relance « Enregistrer » et choisis « Cet onglet »." : 'Share this tab, not the screen or a window: otherwise the whole screen would be filmed. Press Record again and pick "This tab".',
-  ytRefus: FR ? "Enregistrement annulé." : 'Recording cancelled.',
   webm: FR ? "Ce navigateur enregistre en .webm, que certains réseaux refusent. Si l'envoi échoue, enregistre depuis Safari, ou convertis en .mp4." : 'This browser records .webm, which some networks refuse. If the upload fails, record from Safari, or convert to .mp4.',
   partageAbsent: FR ? "Le partage direct n'existe pas sur ce navigateur : télécharge la vidéo, puis publie-la depuis le réseau de ton choix." : 'Direct sharing is not available in this browser: download the video, then post it from the network of your choice.',
   sonCoupe: FR ? 'Son de la vidéo coupé' : 'Video sound off',
@@ -346,10 +311,6 @@ if (!FR) document.documentElement.lang = 'en';
 
 /* ───────────── Raccourcis ───────────── */
 const $ = id => document.getElementById(id);
-/* Un lien YouTube s'enregistre en filmant l'onglet, recadré sur la scène (YouTube interdit de copier son image).
-   Seuls Chrome et Edge savent recadrer ; ailleurs, on filmerait tout l'écran (Alexis, 04/12 : « ça record tout le
-   screen, ça va pas du tout »). Sans recadrage possible, on refuse plutôt que de filmer l'écran. */
-const ytEnregistrable = () => !!(navigator.mediaDevices?.getDisplayMedia && (window.RestrictionTarget || window.CropTarget));
 const video = $('video'), toile = $('toile'), ctx = toile.getContext('2d'), scene = $('scene'), zone = $('zone');
 const ICONE_PLAY = '<svg class="ico" viewBox="0 0 24 24"><path class="solid" d="M7 4.5v15l12.5-7.5z"/></svg>';
 const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="solid" x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
@@ -362,7 +323,7 @@ const VITESSES = [1, 0.5, 0.25];
 
 /* ───────────── État ───────────── */
 const S = {
-  mode: null,            // 'fichier' | 'yt'
+  mode: null,            // 'fichier' une fois la vidéo chargée
   format: 'vertical',    // 'vertical' 1080×1920 par défaut (Alexis, 04/12) | 'paysage' 1920×1080
   W: 1080, H: 1920,
   z: 1, px: 0, py: 0,    // zoom et décalage, en pixels de la toile
@@ -373,16 +334,15 @@ const S = {
   vitesse: 0,
 };
 
-/* ───────────── Lecteur : une seule interface pour le fichier et YouTube ───────────── */
-let yt = null, ytPret = false;
+/* ───────────── Lecteur ───────────── */
 const L = {
-  pause() { S.mode === 'yt' ? yt && yt.pauseVideo() : video.pause(); },
-  play() { S.traits = []; S.mode === 'yt' ? yt && yt.playVideo() : video.play().catch(() => {}); },
-  enPause() { if (S.mode === 'yt') return !yt || !ytPret || yt.getPlayerState() !== 1; return video.paused; },
-  t() { if (S.mode === 'yt') return ytPret ? yt.getCurrentTime() : 0; return video.currentTime || 0; },
-  d() { if (S.mode === 'yt') return ytPret ? yt.getDuration() : 0; return isFinite(video.duration) ? video.duration : 0; },
-  aller(t) { t = Math.max(0, Math.min(L.d() || 0, t)); S.mode === 'yt' ? yt && yt.seekTo(t, true) : (video.currentTime = t); },
-  vitesse(v) { S.mode === 'yt' ? yt && yt.setPlaybackRate(v) : (video.playbackRate = v); },
+  pause() { video.pause(); },
+  play() { S.traits = []; video.play().catch(() => {}); },
+  enPause() { return video.paused; },
+  t() { return video.currentTime || 0; },
+  d() { return isFinite(video.duration) ? video.duration : 0; },
+  aller(t) { video.currentTime = Math.max(0, Math.min(L.d() || 0, t)); },
+  vitesse(v) { video.playbackRate = v; },
 };
 
 /* ───────────── Accueil ───────────── */
@@ -395,67 +355,13 @@ $('fichier').onchange = e => {
   video.onloadedmetadata = () => ouvrirStudio();
   video.onerror = () => { $('erreur').textContent = FR ? 'Ce fichier ne se lit pas dans le navigateur.' : 'This file cannot be played in the browser.'; };
 };
-$('charger').onclick = chargerYoutube;
-$('lien').onkeydown = e => { if (e.key === 'Enter') chargerYoutube(); };
-
-function idYoutube(url) {
-  const m = String(url).trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
-  return m ? m[1] : null;
-}
-function chargerYoutube() {
-  const id = idYoutube($('lien').value);
-  if (!id) { $('erreur').textContent = M.lienInvalide; return; }
-  $('erreur').textContent = '';
-  preparerAudio();
-  S.mode = 'yt';
-  const creer = () => {
-    yt = new YT.Player('yt-lecteur', {
-      videoId: id, width: '100%', height: '100%',
-      playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
-      events: {
-        onReady: () => { ytPret = true; amorcerYt(); },
-        onError: () => { finAmorce(); montrerInfo(M.ytErreur, 8000); },
-        onStateChange: e => {
-          if (amorce && e.data === 1 && !amorceJoue) { amorceJoue = setTimeout(() => { yt.pauseVideo(); yt.seekTo(0, true); setTimeout(finAmorce, 500); }, 4000); return; }
-          if (amorce) return;
-          $('yt').classList.toggle('cache', e.data === 0);   // arrivée à la fin malgré tout : le cache plutôt que l'écran « revoir »
-          if (e.data === 1) S.traits = [];
-          majBoutonLecture();
-        },
-      },
-    });
-    ouvrirStudio();
-  };
-  if (window.YT && YT.Player) creer();
-  else {
-    window.onYouTubeIframeAPIReady = creer;
-    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
-  }
-}
-
-/* YouTube pose son gros bouton, son titre et « partager » sur l'image tant que la vidéo n'a jamais joué,
-   et encore si on la met en pause dans ses ~3 premières secondes de lecture (mesuré le 04/12). On la fait
-   donc jouer 4 s, muette, sous le cache noir, puis on la remet au début en pause : ensuite, chaque pause
-   laisse l'image nue. Si le navigateur refuse de la lancer, le cache part au bout de 12 s. */
-let amorce = false, amorceJoue = 0, amorceMinuteur = 0;
-function amorcerYt() {
-  amorce = true; yt.mute(); yt.playVideo();
-  amorceMinuteur = setTimeout(finAmorce, 12000);
-}
-function finAmorce() {
-  clearTimeout(amorceMinuteur); clearTimeout(amorceJoue); amorce = false;
-  $('yt').classList.remove('cache'); $('yt-cache').textContent = ''; majSon(); majBoutonLecture();
-}
-
 /* ───────────── Studio ───────────── */
 function ouvrirStudio() {
   $('accueil').classList.add('hidden');
   $('studio').classList.remove('hidden');
-  $('yt').classList.toggle('hidden', S.mode !== 'yt');
   appliquerFormat(S.format);
   allumerCamera();
-  if (S.mode === 'yt' && !ytEnregistrable()) montrerInfo(M.ytIpad, 9000);
-  else setTimeout(() => montrerInfo(M.gestes, 5000), 600);
+  setTimeout(() => montrerInfo(M.gestes, 5000), 600);
 }
 $('retour').onclick = () => { if (S.rec) return; location.reload(); };
 
@@ -480,13 +386,6 @@ function dimensionner() {
   scene.style.height = Math.floor(S.H * k) + 'px';
 }
 addEventListener('resize', dimensionner);
-document.addEventListener('fullscreenchange', () => setTimeout(dimensionner, 50));
-document.addEventListener('webkitfullscreenchange', () => setTimeout(dimensionner, 50));
-$('plein').onclick = () => {
-  const el = document.documentElement;
-  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-  else (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
-};
 
 /* ───────────── Caméra et micro ───────────── */
 async function allumerCamera() {
@@ -513,7 +412,7 @@ $('cam').onclick = () => {
 
 /* Le son. Fichier : la vidéo passe par son volume (gainVideo), vers les haut-parleurs et l'enregistrement.
    Micro : par son volume (gainVoix), vers l'enregistrement seulement. Les deux se mélangent, puis un limiteur évite que
-   la voix montée sature. YouTube : on règle le lecteur lui-même (mute, setVolume) ; l'onglet enregistré suit.
+   la voix montée sature.
    Tout se règle aussi pendant l'enregistrement (Alexis, 04/12). */
 let audio = null, audioSortie = null, melange = null, gainVoix = null, gainVideo = null, anaVoix = null, anaVideo = null;
 let micBranche = false, videoBranchee = false;
@@ -532,7 +431,7 @@ function preparerAudio() {
   audio.resume(); majSon();
 }
 function brancherVideo() {
-  if (!audio || videoBranchee || S.mode !== 'fichier') return;
+  if (!audio || videoBranchee || !S.mode) return;
   try { audio.createMediaElementSource(video).connect(gainVideo); videoBranchee = true; video.muted = false; video.volume = 1; } catch (e) {}
 }
 function brancherMicro() {
@@ -546,8 +445,7 @@ function majSon() {
     gainVideo.gain.setTargetAtTime(v, audio.currentTime, 0.03);
     gainVoix.gain.setTargetAtTime(SON.voix, audio.currentTime, 0.03);
   }
-  if (S.mode === 'fichier' && !videoBranchee) { video.muted = SON.coupe; video.volume = SON.video; }
-  if (S.mode === 'yt' && yt && ytPret) { SON.coupe ? yt.mute() : yt.unMute(); yt.setVolume(Math.round(SON.video * 100)); }
+  if (!videoBranchee) { video.muted = SON.coupe; video.volume = SON.video; }
   $('muet').innerHTML = SON.coupe ? ICONE_MUET : ICONE_SON;
   $('muet').classList.toggle('on', SON.coupe);
   $('muet').title = SON.coupe ? (FR ? 'Remettre le son de la vidéo (M)' : 'Turn video sound on (M)') : (FR ? 'Couper le son de la vidéo (M)' : 'Mute the video (M)');
@@ -598,8 +496,6 @@ function majPiste() {
   if (+p.max !== d && d) p.max = d;
   if (!glisse) p.value = t;
   $('t-cur').textContent = mmss(t); $('t-fin').textContent = mmss(d);
-  // YouTube : on s'arrête juste avant la fin, sinon son écran « revoir » couvre la dernière image
-  if (S.mode === 'yt' && ytPret && !amorce && d && t >= d - 0.7 && yt.getPlayerState() === 1) yt.pauseVideo();
 }
 
 /* ───────────── Zoom ─────────────
@@ -615,12 +511,11 @@ function zoomer(z2, X = S.W / 2, Y = S.H / 2) {
   z2 = Math.max(1, Math.min(Z_MAX, z2));
   const [x, y] = versVideo(X, Y);
   S.z = z2; S.px = X - S.W / 2 - (x - S.W / 2) * z2; S.py = Y - S.H / 2 - (y - S.H / 2) * z2;
-  borner(); majYt();
+  borner(); majZoom();
 }
-function zoomReset() { S.z = 1; S.px = 0; S.py = 0; majYt(); }
+function zoomReset() { S.z = 1; S.px = 0; S.py = 0; majZoom(); }
 // Plus de boutons de zoom (Alexis, 04/12 : « avec les doigts ») ; « Taille d'origine » n'apparaît que si l'image est zoomée
-function majYt() {
-  $('yt').style.transform = `translate(${S.px / S.W * 100}%, ${S.py / S.H * 100}%) scale(${S.z})`;
+function majZoom() {
   $('g-zoom').classList.toggle('hidden', S.z < 1.01);
 }
 $('zreset').onclick = zoomReset;
@@ -726,7 +621,7 @@ toile.addEventListener('wheel', e => {
   const molette = e.deltaMode === 1 || (!e.deltaX && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
   if (e.ctrlKey) zoomer(S.z * Math.exp(-e.deltaY * 0.01), X, Y);               // pincer sur le trackpad
   else if (molette) zoomer(S.z * Math.exp(-e.deltaY * 0.002), X, Y);           // molette de souris
-  else { S.px -= e.deltaX * k; S.py -= e.deltaY * k; borner(); majYt(); }      // deux doigts sur le trackpad : déplacer
+  else { S.px -= e.deltaX * k; S.py -= e.deltaY * k; borner(); majZoom(); }      // deux doigts sur le trackpad : déplacer
 }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());   // Safari : pas de zoom de la page
 
@@ -751,12 +646,11 @@ addEventListener('keydown', e => {
 function peindre() {
   const W = S.W, H = S.H;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (S.mode === 'fichier') { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
-  else ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
 
   // La vue zoomée : vidéo et traits
   ctx.setTransform(S.z, 0, 0, S.z, W / 2 + S.px - S.z * W / 2, H / 2 + S.py - S.z * H / 2);
-  if (S.mode === 'fichier' && video.videoWidth) {
+  if (video.videoWidth) {
     const k = Math.min(W / video.videoWidth, H / video.videoHeight);
     const w = video.videoWidth * k, h = video.videoHeight * k;
     ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
@@ -836,7 +730,7 @@ function peindreCamera() {
   }
 }
 /* La marque, en haut à gauche de la vidéo enregistrée : la bulle et le nom « eoki » (Alexis, 04/12 : « travailler l'image
-   de marque »). Peinte dans la toile, donc présente avec un fichier comme avec YouTube (l'onglet filmé inclut la toile). */
+   de marque »). Peinte dans la toile, donc présente dans chaque vidéo exportée. */
 const MARQUE = [document.querySelector('.marque-logo'), document.querySelector('.nom-marque')].map(svg => {
   const c = svg.cloneNode(true);
   c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -870,51 +764,19 @@ $('rec').onclick = () => (S.rec ? arreter() : demarrer());
 async function demarrer() {
   preparerAudio(); brancherVideo(); brancherMicro();
   if (!window.MediaRecorder) { montrerInfo(FR ? "Ce navigateur ne sait pas enregistrer. Essaie Chrome ou Safari à jour." : 'This browser cannot record. Try an up-to-date Chrome or Safari.', 6000); return; }
-  let flux, ecran = null;
-  if (S.mode === 'fichier') {
-    flux = new MediaStream([...toile.captureStream(30).getVideoTracks(), ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
-  } else {
-    if (!ytEnregistrable()) { montrerInfo(M.ytIpad, 9000); return; }
-    montrerInfo(M.ytPartage, 6000);
-    try {
-      ecran = await navigator.mediaDevices.getDisplayMedia({
-        video: { displaySurface: 'browser', frameRate: 30 }, audio: true,
-        preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude',
-        monitorTypeSurfaces: 'exclude', systemAudio: 'exclude',
-      });
-    } catch (e) { montrerInfo(M.ytRefus, 3000); return; }
-    const piste = ecran.getVideoTracks()[0];
-    if (!(await recadrerSurScene(piste))) { ecran.getTracks().forEach(t => t.stop()); montrerInfo(M.ytPasOnglet, 8000); return; }
-    if (audio && ecran.getAudioTracks().length) {
-      // le son de l'onglet (YouTube) : vers l'enregistrement seulement, il sort déjà des haut-parleurs
-      const src = audio.createMediaStreamSource(new MediaStream(ecran.getAudioTracks()));
-      src.connect(melange); src.connect(anaVideo);
-    }
-    flux = new MediaStream([piste, ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
-    piste.onended = () => S.rec && arreter();
-  }
+  const flux = new MediaStream([...toile.captureStream(30).getVideoTracks(), ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
   await decompte();
   $('info').classList.add('hidden');
   const type = typeSortie();
   S.morceaux = [];
   S.rec = new MediaRecorder(flux, { mimeType: type || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 });
   S.rec.ondataavailable = e => e.data.size && S.morceaux.push(e.data);
-  S.rec.onstop = () => { ecran && ecran.getTracks().forEach(t => t.stop()); finir(S.rec.mimeType || type); };
+  S.rec.onstop = () => finir(S.rec.mimeType || type);
   S.rec.start(1000);
   S.recDebut = Date.now();
   $('rec').classList.add('encours'); $('rec-txt').textContent = T.terminer || 'Terminer';
   $('chrono').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = true));
-}
-/* Ne garder que la scène : d'abord la capture d'élément (Chrome 132+, rien de ce qui passe par-dessus n'est filmé),
-   sinon le recadrage de région. Les deux échouent si l'utilisateur a partagé l'écran, une fenêtre ou un autre onglet :
-   on refuse alors d'enregistrer. */
-async function recadrerSurScene(piste) {
-  const surface = piste.getSettings?.().displaySurface;
-  if (surface && surface !== 'browser') return false;
-  try { if (window.RestrictionTarget && piste.restrictTo) { await piste.restrictTo(await RestrictionTarget.fromElement(scene)); return true; } } catch (e) {}
-  try { if (window.CropTarget && piste.cropTo) { await piste.cropTo(await CropTarget.fromElement(scene)); return true; } } catch (e) {}
-  return false;
 }
 function decompte() {
   return new Promise(res => {
