@@ -13,9 +13,11 @@
   Eoki Tools · le hub (OPT-1604, Alexis le 04/12/2026 : « une page qui me permette d'accéder à tous mes tools »).
   Deux groupes : les outils pour les coachs (ceux qu'Alexis partage, avec « Copier le lien ») et ses outils internes
   (ils tournent sur son Mac). Un nouvel outil = une ligne dans OUTILS, plus bas : la page se construit
-  seule à partir de cette liste. Un outil interne a son adresse Tailscale (crm.eoki.app pointe sur 100.120.59.14,
-  le Mac sur le réseau Tailscale), jamais localhost : Alexis l'ouvre aussi depuis son iPhone (04/12). La page
-  refuse d'afficher un lien localhost. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
+  seule à partir de cette liste. Un outil interne a son adresse Tailscale (100.120.59.14, le Mac sur le réseau
+  Tailscale), jamais localhost : Alexis l'ouvre aussi depuis son iPhone (04/12). La page refuse d'afficher un lien
+  localhost. Jamais non plus « http://xxx.eoki.app » (OPT-1625, 05/12) : tout le domaine .app est en HSTS préchargé,
+  les navigateurs forcent https sans repli, et un service local sans TLS ne répond pas. Un nom eoki.app n'est
+  possible qu'en https, derrière le proxy TLS du Mac ; la page refuse aussi un lien http vers un nom .app. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
   Chrome demande l'autorisation d'accéder au réseau local, une fenêtre à chaque ouverture pour rien.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -80,7 +82,9 @@ const OUTILS = [
   { groupe:'coachs',  nom:'Analyse POV', desc:'Commenter sa vidéo face caméra, dessiner, zoomer, exporter.',
     url:'https://alexisbogroff.github.io/dance-mockup/pov/', icone:'camera' },
   { groupe:'interne', nom:'CRM des coachs', desc:'Le suivi de la prospection.',
-    url:'http://crm.eoki.app:3008/', icone:'gens' },
+    url:'http://100.120.59.14:3007/', icone:'gens' },
+  { groupe:'interne', nom:'CRM concurrence', desc:'Concurrents, pubs, avis, créas, économie, finances.',
+    url:'http://100.120.59.14:3008/', icone:'radar' },
 ];
 
 const GROUPES = [
@@ -91,13 +95,16 @@ const GROUPES = [
 const ICONES = {
   camera:'<path d="M3 7.5A2.5 2.5 0 015.5 5h8A2.5 2.5 0 0116 7.5v9a2.5 2.5 0 01-2.5 2.5h-8A2.5 2.5 0 013 16.5z"/><path d="M16 10l5-3v10l-5-3"/>',
   gens:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 010 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/>',
+  radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><path d="M12 3v4M12 12l6-6"/>',
   outil:'<path d="M14.5 6.5a4 4 0 005 5l-8 8a2.1 2.1 0 01-3-3z"/><path d="M14.5 6.5l3-3"/>',
 };
 
 // Garde : un lien localhost ne s'ouvre pas depuis l'iPhone. On l'écarte et on le dit dans la console.
 const LOCAL = /^https?:\/\/(localhost|127\.|0\.0\.0\.0)/i;
+const HTTP_APP = /^http:\/\/[^/]*\.app(:|\/|$)/i; // .app est HSTS préchargé : http n'y marche jamais.
 OUTILS.filter(o => LOCAL.test(o.url)).forEach(o => console.error(`Eoki Tools : « ${o.nom} » a une adresse localhost, à remplacer par son adresse Tailscale.`));
-OUTILS.splice(0, OUTILS.length, ...OUTILS.filter(o => !LOCAL.test(o.url)));
+OUTILS.filter(o => HTTP_APP.test(o.url)).forEach(o => console.error(`Eoki Tools : « ${o.nom} » est en http sur un nom .app : les navigateurs forcent https. Mettre https (proxy TLS) ou l'adresse IP Tailscale.`));
+OUTILS.splice(0, OUTILS.length, ...OUTILS.filter(o => !LOCAL.test(o.url) && !HTTP_APP.test(o.url)));
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const court = url => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
