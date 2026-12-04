@@ -13,11 +13,12 @@
   Eoki Tools · le hub (OPT-1604, Alexis le 04/12/2026 : « une page qui me permette d'accéder à tous mes tools »).
   Deux groupes : les outils pour les coachs (ceux qu'Alexis partage, avec « Copier le lien ») et ses outils internes
   (ils tournent sur son Mac). Un nouvel outil = une ligne dans OUTILS, plus bas : la page se construit
-  seule à partir de cette liste. Un outil interne a son adresse Tailscale (100.120.59.14, le Mac sur le réseau
-  Tailscale), jamais localhost : Alexis l'ouvre aussi depuis son iPhone (04/12). La page refuse d'afficher un lien
-  localhost. Jamais non plus « http://xxx.eoki.app » (OPT-1625, 05/12) : tout le domaine .app est en HSTS préchargé,
-  les navigateurs forcent https sans repli, et un service local sans TLS ne répond pas. Un nom eoki.app n'est
-  possible qu'en https, derrière le proxy TLS du Mac ; la page refuse aussi un lien http vers un nom .app. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
+  seule à partir de cette liste. Un outil interne a son nom eoki.app en https et le port de son service
+  (https://crm.eoki.app:3008), jamais localhost : Alexis l'ouvre aussi depuis son iPhone (04/12), Tailscale allumé.
+  Le nom pointe sur l'adresse Tailscale du Mac et le proxy TLS du Mac (outils/proxy-tls de l'instance Paperclip,
+  OPT-1625, 05/12) présente le certificat *.eoki.app. Jamais « http://xxx.eoki.app » : tout le domaine .app est en
+  HSTS préchargé, les navigateurs forcent https sans repli, et un service sans TLS ne répond pas. La page refuse
+  d'afficher un lien localhost ou un lien http vers un nom .app. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
   Chrome demande l'autorisation d'accéder au réseau local, une fenêtre à chaque ouverture pour rien.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -82,9 +83,9 @@ const OUTILS = [
   { groupe:'coachs',  nom:'Analyse POV', desc:'Commenter sa vidéo face caméra, dessiner, zoomer, exporter.',
     url:'https://alexisbogroff.github.io/dance-mockup/pov/', icone:'camera' },
   { groupe:'interne', nom:'CRM des coachs', desc:'Le suivi de la prospection.',
-    url:'http://100.120.59.14:3007/', icone:'gens' },
+    url:'https://coachs.eoki.app:3007/', icone:'gens' },
   { groupe:'interne', nom:'CRM concurrence', desc:'Concurrents, pubs, avis, créas, économie, finances.',
-    url:'http://100.120.59.14:3008/', icone:'radar' },
+    url:'https://crm.eoki.app:3008/', icone:'radar' },
 ];
 
 const GROUPES = [
