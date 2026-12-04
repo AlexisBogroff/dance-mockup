@@ -183,7 +183,7 @@
     <button class="gros primary" id="choisir" data-t="choisir">Choisir une vidéo</button>
     <input type="file" id="fichier" accept="video/*" class="hidden">
     <div class="erreur" id="erreur"></div>
-    <p class="petit" data-t="prive">Rien n'est envoyé : la vidéo et l'enregistrement restent sur ton appareil.</p>
+    <p class="petit"><span data-t="prive">Rien n'est envoyé : la vidéo et l'enregistrement restent sur ton appareil.</span> <span id="version"></span></p>
   </div>
 </section>
 
@@ -351,42 +351,95 @@ const L = {
   vitesse(v) { video.playbackRate = v; },
 };
 
+/* ───────────── Version, et mise à jour toute seule ─────────────
+   Une app posée sur l'écran d'accueil de l'iPhone garde l'ancienne page en mémoire, et GitHub Pages la laisse en cache
+   10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
+   l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
+   sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
+const VERSION = '9';
+$('version').textContent = 'v' + VERSION;
+async function verifierVersion() {
+  if (!$('studio').classList.contains('hidden')) return;
+  try {
+    const r = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
+    const enLigne = ((await r.text()).match(/const VERSION = '([^']+)'/) || [])[1];
+    if (enLigne && enLigne !== VERSION && sessionStorage.getItem('pov-maj') !== enLigne) {
+      sessionStorage.setItem('pov-maj', enLigne);
+      location.replace(location.pathname + '?v=' + enLigne);
+    }
+  } catch (e) {}
+}
+verifierVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifierVersion(); });
+
 /* ───────────── Accueil ───────────── */
-$('choisir').onclick = () => $('fichier').click();
+// Le son de la page se prépare dès ce toucher : il tourne déjà quand la vidéo arrive (voir brancherVideo)
+$('choisir').onclick = () => { preparerAudio(); $('fichier').click(); };
 $('fichier').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = '';
-  S.fichier = f; S.secours = false;
+  S.fichier = f; S.secours = false; S.source = 'fichier'; S.essais = [];
+  $('erreur').textContent = FR ? 'Chargement…' : 'Loading…';
   installerVideo(0);
 };
-/* Un élément vidéo neuf pour le fichier choisi (et pour la relance, voir surveiller()). Sur iPhone (OPT-1604, 04/12 : écran
-   noir, lecture qui ne part pas), l'élément est neuf à chaque fois, l'adresse d'avant est libérée, le chargement est
-   demandé explicitement, et on se place juste après 0 pour qu'iOS décode la première image au lieu de laisser du noir. */
-function installerVideo(t0) {
+/* Un élément vidéo neuf pour le fichier choisi (et pour chaque relance). Sur iPhone (OPT-1604, 04/12 : écran noir, lecture
+   qui ne part pas, sur la deuxième vidéo et dans l'app posée sur l'écran d'accueil), deux façons de lire le fichier :
+   - « fichier » : une adresse qui pointe sur le fichier choisi, sans le copier ;
+   - « memoire » : une copie du fichier en mémoire. iOS peut perdre l'accès au fichier temporaire que lui donne la
+     Photothèque, surtout dans une app de l'écran d'accueil : la vidéo a sa durée mais aucune image ne vient.
+   On commence par « fichier » ; si aucune image n'est décodée en 5 s, ou si la lecture se bloque, on passe à « memoire ».
+   L'élément est neuf à chaque fois, l'adresse d'avant est libérée, et on se place juste après 0 pour qu'iOS décode la
+   première image au lieu de laisser du noir. */
+let minuteurImage = 0;
+async function installerVideo(t0) {
+  clearTimeout(minuteurImage);
+  const essai = S.source; S.essais.push(essai);
+  let src;
+  try {
+    if (essai === 'memoire') {
+      montrerInfoOuAccueil(FR ? 'Chargement de la vidéo en mémoire…' : 'Loading the video into memory…');
+      src = new Blob([await S.fichier.arrayBuffer()], { type: S.fichier.type || 'video/mp4' });
+    } else src = S.fichier;
+  } catch (e) { echecVideo('copie:' + e.name); return; }
   const ancien = video, v = document.createElement('video');
   v.id = 'video'; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'auto';
   v.muted = SON.coupe; v.volume = SON.video;
   try { ancien.pause(); ancien.removeAttribute('src'); ancien.load(); } catch (e) {}
   if (S.url) URL.revokeObjectURL(S.url);
   ancien.replaceWith(v); video = v; videoBranchee = false;
-  v.onpause = majBoutonLecture;
+  v.onpause = () => { majBoutonLecture(); brancherVideo(); };
   v.onplay = () => { S.traits = []; majBoutonLecture(); };
   v.onloadedmetadata = () => {
     v.playbackRate = VITESSES[S.vitesse];
     try { v.currentTime = Math.max(0.001, t0 || 0); } catch (e) {}
-    if (!S.mode) { S.mode = 'fichier'; ouvrirStudio(); }
   };
-  v.onerror = () => {
-    const txt = (FR ? 'Ce fichier ne se lit pas dans le navigateur.' : 'This file cannot be played in the browser.') + ' [' + diagnostic() + ']';
-    if (S.mode) montrerInfo(txt, 12000); else $('erreur').textContent = txt;
+  // La vidéo n'est montrée qu'une fois sa première image décodée : une durée sans image, c'est l'écran noir
+  const prete = () => {
+    if (video !== v || v.readyState < 2) return;
+    clearTimeout(minuteurImage); $('erreur').textContent = '';
+    if (!S.mode) { S.mode = 'fichier'; ouvrirStudio(); } else brancherVideo();
   };
-  S.url = URL.createObjectURL(S.fichier); v.src = S.url; v.load();
+  v.onloadeddata = prete; v.oncanplay = prete; v.onseeked = prete;
+  v.onerror = () => { if (video === v) suivant('err' + (v.error ? v.error.code : '')); };
+  minuteurImage = setTimeout(() => { if (video === v && v.readyState < 2) suivant('sans-image'); }, essai === 'memoire' ? 12000 : 5000);
+  S.url = URL.createObjectURL(src); v.src = S.url; v.load();
+  function suivant(raison) {
+    S.errLecture = raison;
+    if (essai === 'fichier') { S.source = 'memoire'; installerVideo(t0); } else echecVideo(raison);
+  }
 }
+function echecVideo(raison) {
+  S.errLecture = raison;
+  const txt = (FR ? 'Cette vidéo ne se lit pas ici. Envoie cette ligne à Alexis : ' : 'This video cannot be played here. Send this line to Alexis: ') + '[' + diagnostic() + ']';
+  if (S.mode) montrerInfo(txt, 30000); else $('erreur').textContent = txt;
+}
+function montrerInfoOuAccueil(txt) { if (S.mode) montrerInfo(txt, 4000); else $('erreur').textContent = txt; }
 /* Ce qu'on sait de la vidéo, en une ligne : à recopier si quelque chose bloque encore */
 function diagnostic() {
   const f = S.fichier || {}, v = video;
-  return [`rs${v.readyState}`, `ns${v.networkState}`, v.error ? `err${v.error.code}` : '', `${v.videoWidth}x${v.videoHeight}`,
-    `audio:${audio ? audio.state : '-'}`, videoBranchee ? 'wa' : '', S.secours ? 'secours' : '',
+  return ['v' + VERSION, (S.essais || []).join('>'), `rs${v.readyState}`, `ns${v.networkState}`, v.error ? `err${v.error.code}` : '',
+    `${v.videoWidth}x${v.videoHeight}`, `d${Math.round(v.duration || 0)}`, `audio:${audio ? audio.state : '-'}`, videoBranchee ? 'wa' : '',
+    S.secours ? 'secours' : '', navigator.standalone ? 'ecran-accueil' : '',
     (f.type || '?'), Math.round((f.size || 0) / 1e6) + 'Mo', S.errLecture || ''].filter(Boolean).join(' ');
 }
 /* ───────────── Studio ───────────── */
@@ -434,6 +487,7 @@ async function allumerCamera() {
     await S.camVideo.play().catch(() => {});
     brancherMicro();
   } catch (e) { montrerInfo(M.camRefus, 8000); }
+  S.camPret = true; preparerAudio(); brancherMicro(); brancherVideo();
   majCam();
 }
 function majCam() { $('cam').classList.toggle('on', S.camOn && !!S.camFlux); }
@@ -456,7 +510,7 @@ function preparerAudio() {
   if (audio) { audio.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   audio = new AC();
-  audio.onstatechange = () => { if (audio.state === 'running' && !video.paused) brancherVideo(); };
+  audio.onstatechange = () => brancherVideo();
   audioSortie = audio.createMediaStreamDestination();
   melange = audio.createGain();
   const lim = audio.createDynamicsCompressor();
@@ -469,8 +523,10 @@ function preparerAudio() {
 function brancherVideo() {
   // Seulement si le son de la page tourne vraiment : sur iPhone, une vidéo reliée à un son suspendu ou interrompu (par la
   // caméra, un appel, l'app passée en arrière-plan) peut rester bloquée, image noire, curseur immobile. Après une relance,
-  // la vidéo garde son propre son (S.secours).
+  // la vidéo garde son propre son (S.secours). On ne la relie qu'à l'arrêt, une image déjà décodée, et une fois la caméra
+  // allumée (ou refusée) : allumer la caméra change le son de l'iPhone, et relier une vidéo en pleine lecture peut la figer.
   if (!audio || videoBranchee || !S.mode || S.secours || audio.state !== 'running') return;
+  if (!S.camPret || !video.paused || video.readyState < 2) return;
   try { audio.createMediaElementSource(video).connect(gainVideo); videoBranchee = true; video.muted = false; video.volume = 1; } catch (e) {}
 }
 function brancherMicro() {
@@ -798,8 +854,9 @@ function surveiller() {
   if (performance.now() - g.depuis < 2500) return;
   S.garde = null;
   if (!S.secours && !S.rec) {
+    // Relance sans le son de la page, et depuis la copie en mémoire si on lisait encore le fichier directement
     const diag = diagnostic();
-    S.secours = true; installerVideo(g.t); majBoutonLecture();
+    S.secours = true; S.source = 'memoire'; installerVideo(g.t); majBoutonLecture();
     montrerInfo((FR ? 'La vidéo s\'était bloquée : rechargée. Touche ▶ pour relancer.' : 'The video got stuck and was reloaded. Tap ▶ to play.') + ' [' + diag + ']', 10000);
   } else {
     L.pause();
@@ -820,7 +877,10 @@ const typeSortie = () => (window.MediaRecorder ? TYPES.find(t => MediaRecorder.i
 $('rec').onclick = () => (S.rec ? arreter() : demarrer());
 
 async function demarrer() {
-  preparerAudio(); brancherVideo(); brancherMicro();
+  preparerAudio(); brancherMicro();
+  // Le son de la vidéo doit entrer dans l'enregistrement : s'il n'est pas encore relié, on le relie à l'arrêt, puis on relance
+  if (!video.paused && !videoBranchee) { video.pause(); brancherVideo(); video.play().catch(() => {}); }
+  else brancherVideo();
   if (!window.MediaRecorder) { montrerInfo(FR ? "Ce navigateur ne sait pas enregistrer. Essaie Chrome ou Safari à jour." : 'This browser cannot record. Try an up-to-date Chrome or Safari.', 6000); return; }
   const flux = new MediaStream([...toile.captureStream(30).getVideoTracks(), ...(audioSortie ? audioSortie.stream.getAudioTracks() : [])]);
   await decompte();
