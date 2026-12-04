@@ -12,8 +12,10 @@
 <!--
   Eoki Tools · le hub (OPT-1604, Alexis le 04/12/2026 : « une page qui me permette d'accéder à tous mes tools »).
   Deux groupes : les outils pour les coachs (ceux qu'Alexis partage, avec « Copier le lien ») et ses outils internes
-  (locaux, ils ne s'ouvrent que sur son Mac). Un nouvel outil = une ligne dans OUTILS, plus bas : la page se construit
-  seule à partir de cette liste. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
+  (ils tournent sur son Mac). Un nouvel outil = une ligne dans OUTILS, plus bas : la page se construit
+  seule à partir de cette liste. Un outil interne a son adresse Tailscale (crm.eoki.app pointe sur 100.120.59.14,
+  le Mac sur le réseau Tailscale), jamais localhost : Alexis l'ouvre aussi depuis son iPhone (04/12). La page
+  refuse d'afficher un lien localhost. Pas de test « allumé / éteint » sur les outils locaux : depuis une page en ligne,
   Chrome demande l'autorisation d'accéder au réseau local, une fenêtre à chaque ouverture pour rien.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -78,12 +80,12 @@ const OUTILS = [
   { groupe:'coachs',  nom:'Analyse POV', desc:'Commenter sa vidéo face caméra, dessiner, zoomer, exporter.',
     url:'https://alexisbogroff.github.io/dance-mockup/pov/', icone:'camera' },
   { groupe:'interne', nom:'CRM des coachs', desc:'Le suivi de la prospection.',
-    url:'http://localhost:3008/', icone:'gens' },
+    url:'http://crm.eoki.app:3008/', icone:'gens' },
 ];
 
 const GROUPES = [
   { id:'coachs',  titre:'Pour les coachs', sous:'Ceux que je partage. « Copier » donne le lien à envoyer.' },
-  { id:'interne', titre:'Mes outils internes', sous:'Ils tournent sur mon Mac et ne s\'ouvrent que depuis lui.' },
+  { id:'interne', titre:'Mes outils internes', sous:'Ils tournent sur mon Mac. Ils s\'ouvrent depuis le Mac et l\'iPhone, Tailscale allumé.' },
 ];
 
 const ICONES = {
@@ -91,6 +93,11 @@ const ICONES = {
   gens:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 010 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/>',
   outil:'<path d="M14.5 6.5a4 4 0 005 5l-8 8a2.1 2.1 0 01-3-3z"/><path d="M14.5 6.5l3-3"/>',
 };
+
+// Garde : un lien localhost ne s'ouvre pas depuis l'iPhone. On l'écarte et on le dit dans la console.
+const LOCAL = /^https?:\/\/(localhost|127\.|0\.0\.0\.0)/i;
+OUTILS.filter(o => LOCAL.test(o.url)).forEach(o => console.error(`Eoki Tools : « ${o.nom} » a une adresse localhost, à remplacer par son adresse Tailscale.`));
+OUTILS.splice(0, OUTILS.length, ...OUTILS.filter(o => !LOCAL.test(o.url)));
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const court = url => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
