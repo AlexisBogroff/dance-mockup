@@ -298,6 +298,8 @@ const T = FR ? {} : {
 };
 const M = {
   camRefus: FR ? "Caméra ou micro refusés : autorise-les dans le navigateur (icône à gauche de l'adresse)." : 'Camera or microphone blocked: allow them in the browser (icon left of the address bar).',
+  // Un appel (WhatsApp, FaceTime, Teams…) garde la caméra, le micro et le son de l'iPhone : la vidéo reste noire, rien ne se lance (Alexis, 04/12)
+  appel: FR ? "Un appel est en cours (WhatsApp, FaceTime…) : il garde la caméra, le micro et le son. Raccroche, puis touche ▶ ou la caméra." : 'A call is in progress (WhatsApp, FaceTime…): it holds the camera, microphone and sound. Hang up, then tap ▶ or the camera.',
   webm: FR ? "Ce navigateur enregistre en .webm, que certains réseaux refusent. Si l'envoi échoue, enregistre depuis Safari, ou convertis en .mp4." : 'This browser records .webm, which some networks refuse. If the upload fails, record from Safari, or convert to .mp4.',
   partageAbsent: FR ? "Le partage direct n'existe pas sur ce navigateur : télécharge la vidéo, puis publie-la depuis le réseau de ton choix." : 'Direct sharing is not available in this browser: download the video, then post it from the network of your choice.',
   sonCoupe: FR ? 'Son de la vidéo coupé' : 'Video sound off',
@@ -356,7 +358,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '9';
+const VERSION = '10';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -430,16 +432,18 @@ async function installerVideo(t0) {
 }
 function echecVideo(raison) {
   S.errLecture = raison;
+  if (appelProbable()) { const t = M.appel + ' [' + diagnostic() + ']'; if (S.mode) montrerInfo(t, 30000); else $('erreur').textContent = t; return; }
   const txt = (FR ? 'Cette vidéo ne se lit pas ici. Envoie cette ligne à Alexis : ' : 'This video cannot be played here. Send this line to Alexis: ') + '[' + diagnostic() + ']';
   if (S.mode) montrerInfo(txt, 30000); else $('erreur').textContent = txt;
 }
+function appelProbable() { return (audio && audio.state === 'interrupted') || /NotReadable|Abort|TrackStart/.test(S.camErreur || ''); }
 function montrerInfoOuAccueil(txt) { if (S.mode) montrerInfo(txt, 4000); else $('erreur').textContent = txt; }
 /* Ce qu'on sait de la vidéo, en une ligne : à recopier si quelque chose bloque encore */
 function diagnostic() {
   const f = S.fichier || {}, v = video;
   return ['v' + VERSION, (S.essais || []).join('>'), `rs${v.readyState}`, `ns${v.networkState}`, v.error ? `err${v.error.code}` : '',
     `${v.videoWidth}x${v.videoHeight}`, `d${Math.round(v.duration || 0)}`, `audio:${audio ? audio.state : '-'}`, videoBranchee ? 'wa' : '',
-    S.secours ? 'secours' : '', navigator.standalone ? 'ecran-accueil' : '',
+    S.secours ? 'secours' : '', S.camErreur ? 'cam:' + S.camErreur : '', navigator.standalone ? 'ecran-accueil' : '',
     (f.type || '?'), Math.round((f.size || 0) / 1e6) + 'Mo', S.errLecture || ''].filter(Boolean).join(' ');
 }
 /* ───────────── Studio ───────────── */
@@ -486,7 +490,11 @@ async function allumerCamera() {
     S.camVideo.muted = true; S.camVideo.playsInline = true; S.camVideo.srcObject = S.camFlux;
     await S.camVideo.play().catch(() => {});
     brancherMicro();
-  } catch (e) { montrerInfo(M.camRefus, 8000); }
+  } catch (e) {
+    S.camErreur = e && e.name;
+    // NotReadable / Abort : la caméra existe et est autorisée, mais une autre app la tient (un appel, le plus souvent)
+    montrerInfo(/NotReadable|Abort|TrackStart/.test(S.camErreur || '') ? M.appel : M.camRefus, 10000);
+  }
   S.camPret = true; preparerAudio(); brancherMicro(); brancherVideo();
   majCam();
 }
@@ -510,7 +518,7 @@ function preparerAudio() {
   if (audio) { audio.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   audio = new AC();
-  audio.onstatechange = () => brancherVideo();
+  audio.onstatechange = () => { if (audio.state === 'interrupted') montrerInfo(M.appel, 10000); brancherVideo(); };
   audioSortie = audio.createMediaStreamDestination();
   melange = audio.createGain();
   const lim = audio.createDynamicsCompressor();
@@ -853,6 +861,7 @@ function surveiller() {
   if (video.currentTime !== g.t) { g.t = video.currentTime; g.depuis = performance.now(); return; }
   if (performance.now() - g.depuis < 2500) return;
   S.garde = null;
+  if (appelProbable()) { L.pause(); montrerInfo(M.appel, 15000); return; }
   if (!S.secours && !S.rec) {
     // Relance sans le son de la page, et depuis la copie en mémoire si on lisait encore le fichier directement
     const diag = diagnostic();
