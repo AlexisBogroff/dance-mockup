@@ -58,16 +58,19 @@ export function moments(ps, { ecart = 2.5 } = {}) {
 export const cleBlanc = a => String(Math.round(a * 100));
 
 /**
- * Ce qui part dans le Reel : les moments choisis, sans leurs blancs (`couper`), ou avec, jusqu'au moment suivant.
- * `gardes` : les blancs que le coach a choisi de garder (clés de cleBlanc) ; ils restent dans le Reel même coupé.
+ * Ce qui part dans le Reel : les plans choisis (moments de parole, ou phrases des temps forts), sans leurs blancs
+ * (`couper`), ou avec, jusqu'au plan suivant. Un plan peut avoir un élan ([a, b], le mouvement vu juste avant), qui part
+ * avec lui. `gardes` : les blancs que le coach a choisi de garder (clés de cleBlanc) ; ils restent dans le Reel même coupé.
  */
 export function plages(ms, choisis, couper = true, gardes = new Set()) {
   const out = [];
   ms.forEach((m, i) => {
     if (!choisis[i]) return;
+    if (m.elan) out.push([...m.elan]);
     if (couper) out.push(...m.morceaux.map(p => [...p]));
-    else out.push([m.debut, choisis[i + 1] && ms[i + 1] ? ms[i + 1].debut : m.fin]);
+    else out.push([m.debut, choisis[i + 1] && ms[i + 1] ? ms[i + 1].elan ? ms[i + 1].elan[0] : ms[i + 1].debut : m.fin]);
   });
+  out.sort((p, q) => p[0] - q[0]);
   const joints = [];
   for (const p of out) {
     const d = joints[joints.length - 1];
@@ -76,11 +79,31 @@ export function plages(ms, choisis, couper = true, gardes = new Set()) {
   return joints;
 }
 
-/** Les blancs entre les passages des moments choisis : [debut, fin, garde], ceux que le coach peut garder d'un toucher. */
+/** Les blancs entre les plages des plans choisis : [debut, fin, garde], ceux que le coach peut garder d'un toucher.
+ *  Un écart qui contient un plan écarté (une phrase qu'il n'a pas gardée) n'est pas un blanc : le garder la remettrait. */
 export function blancs(ms, choisis, gardes = new Set()) {
   const ps = plages(ms, choisis, true), out = [];
-  for (let k = 1; k < ps.length; k++) out.push([ps[k - 1][1], ps[k][0], gardes.has(cleBlanc(ps[k - 1][1]))]);
+  const ecarte = (a, b) => ms.some((m, i) => !choisis[i] && m.debut < b - 1e-3 && m.fin > a + 1e-3);
+  for (let k = 1; k < ps.length; k++) {
+    const a = ps[k - 1][1], b = ps[k][0];
+    if (!ecarte(a, b)) out.push([a, b, gardes.has(cleBlanc(a))]);
+  }
   return out;
+}
+
+/** Le décalage (en tranches) qui aligne le niveau `b` sur le niveau `a` (deux enveloppes en dB, même pas), cherché
+ *  entre −max et +max : la piste du micro seul (Analyse POV) se cale ainsi sur le son de l'analyse. */
+export function decalage(a, b, max = 20) {
+  const n = Math.min(a.length, b.length, 1200);
+  const c = v => { const s = Array.from(v.slice(0, n)), m = s.reduce((x, y) => x + y, 0) / (s.length || 1); return s.map(x => x - m); };
+  const A = c(a), B = c(b);
+  let best = 0, bv = -Infinity;
+  for (let d = -max; d <= max; d++) {
+    let s = 0;
+    for (let i = Math.max(0, d); i < Math.min(n, n + d); i++) s += A[i] * B[i - d];
+    if (s > bv) { bv = s; best = d; }
+  }
+  return best;
 }
 
 /** Les tranches actives d'un journal d'Analyse POV (le micro seul, mesuré pendant l'enregistrement, et le dessin),

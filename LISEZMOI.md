@@ -11,16 +11,21 @@ OptimalFlow, ticket OPT-1117.
 
 À côté du prototype, deux pages que les coachs ouvrent sans compte, tout se passant dans leur navigateur :
 - `pov/` : **Analyse POV** (OPT-1604), commenter sa propre vidéo face caméra.
-- `montage/` : **Montage** (OPT-1645), v3 du 06/12 : il part de l'analyse brute du coach (Analyse POV, bouton « En faire
-  un Reel », ou une vidéo choisie), coupe les blancs (un blanc se garde d'un toucher sur la frise, ou « Garder ce
-  blanc » juste après le saut), lui laisse choisir ses moments, nettoie sa voix, écrit ses mots en sous-titres
-  (qu'il relit et corrige), et sort un Reel MP4 avec le son, la légende et la ligne de bio. Ni titre ajouté ni carte
-  de fin (Alexis, 06/12 : le Reel part sur son propre compte). Il ne rédige ni ne dessine aucune analyse à la place
-  du coach (Alexis). Contrôles : `node --test montage/decoupe.test.mjs` (découpe, blancs gardés, sous-titres) et
-  `PLAYWRIGHT_CORE=… node montage/controle.mjs <sortie>` (Chrome, fichier choisi puis POV → Montage de bout en bout).
+- `montage/` : **Montage** (OPT-1645), v4 du 06/12 : il part de l'analyse brute du coach (Analyse POV, bouton « En faire
+  un Reel », ou une vidéo choisie) et choisit ses **temps forts** pour une durée visée (20, 30 ou 45 s, ou tout) : ses
+  phrases notées (ce qu'il dit en dessinant, juste après le mouvement, en peu de mots ; hésitations et salutations
+  écartées), chacune gardée avec les secondes de danse qui la précèdent. Il coche ou décoche, corrige ses mots (les
+  sous-titres), garde un blanc d'un toucher, et sort un Reel MP4 avec le son nettoyé, la légende et la ligne de bio.
+  Ni titre ajouté ni carte de fin (Alexis, 06/12 : le Reel part sur son propre compte). Il ne rédige ni ne dessine
+  aucune analyse à la place du coach (Alexis). Contrôles : `node --test montage/decoupe.test.mjs` (découpe, temps
+  forts, frise, sous-titres) et `PLAYWRIGHT_CORE=… node montage/controle.mjs <sortie>` (Chrome, fichier choisi puis
+  POV → Montage de bout en bout).
 - `commun/` : ce que les outils partagent. `passage.js` passe un fichier d'un outil à l'autre dans le navigateur
-  (POV → Montage), `son.js` trouve la parole, coupe les blancs et nettoie la voix, `sous-titres.js` (et son worker
-  `transcrire.worker.js`, Whisper base dans le téléphone par transformers.js, ≈ 80 Mo une fois) écrit la voix en
-  sous-titres minutés. `eoki-tools.js` porte les polices, le découpage en lignes et **la règle commune** : pas de
-  titre ajouté ni de carte de fin, l'appel va dans la légende et la bio.
+  (POV → Montage : l'enregistrement, son journal et le micro seul), `son.js` trouve la parole, coupe les blancs,
+  nettoie la voix et cale le micro seul sur l'analyse, `temps-forts.js` coupe ses mots en phrases, les note et choisit
+  les temps forts, `frise.js` est **la frise du temps de tous les outils** (garder le doigt immobile la zoome sur 8 s,
+  au dixième près), `sous-titres.js` (et son worker `transcrire.worker.js` : Whisper large-v3-turbo sur la carte
+  graphique, ≈ 560 Mo une fois, sinon Whisper small, ≈ 250 Mo ; tout dans le téléphone) écrit la voix en sous-titres
+  minutés. `eoki-tools.js` porte les polices, le découpage en lignes et **la règle commune** : pas de titre ajouté ni
+  de carte de fin, l'appel va dans la légende et la bio.
   `vendor/mediabunny.min.mjs` (1.66.3, MPL-2.0, licence à côté) fabrique les MP4 dans le navigateur.

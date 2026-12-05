@@ -71,3 +71,81 @@ test('les sous-titres : groupes de 3 mots au plus, coupés aux pauses, et un mot
   const d = corriger(mots, 3, 5, 'épaule gauche, là');   // 3 mots au lieu de 2 : le même temps, partagé
   assert.equal(d.length, 8); assert.equal(d[3].t, 0.8); assert.ok(Math.abs(d[5].f - 1.6) < 1e-6);
 });
+
+/* ───────────── Les temps forts (commun/temps-forts.js, Alexis le 06/12) ───────────── */
+const motsDe = phrasesMinutees => phrasesMinutees.flatMap(([texte, t0, pas = 0.35]) => texte.split(' ').map((m, k) => ({ m, t: +(t0 + k * pas).toFixed(2), f: +(t0 + k * pas + 0.3).toFixed(2) })));
+
+test('les phrases : coupées à la ponctuation et aux pauses, une trop longue coupée à son plus grand blanc', async () => {
+  const { phrases } = await import('../commun/temps-forts.js');
+  const mots = motsDe([['Regarde son épaule.', 0], ['Elle monte trop tôt', 2], ['et le bassin suit', 4.5]]);
+  assert.deepEqual(phrases(mots).map(p => [p.i0, p.i1]), [[0, 3], [3, 7], [7, 11]]);
+  const longue = motsDe([['un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept dix-huit dix-neuf vingt vingt-et-un vingt-deux vingt-trois vingt-quatre vingt-cinq vingt-six vingt-sept vingt-huit vingt-neuf trente trente-et-un trente-deux trente-trois trente-quatre trente-cinq trente-six', 0, 0.38]]);
+  longue[20].t += 0.3; longue[20].f += 0.3;           // le plus grand blanc, sous le seuil de pause
+  const ps = phrases(longue, { max: 12 });
+  assert.ok(ps.length >= 2 && ps.every(p => p.f - p.t <= 12.5), JSON.stringify(ps.map(p => [p.t, p.f])));
+  assert.equal(ps[1].i0, 20);
+});
+
+test('les temps forts : la correction dite en dessinant, après le mouvement, passe avant les hésitations', async () => {
+  const { planifier, choisir, dureePlan } = await import('../commun/temps-forts.js');
+  const mots = motsDe([
+    ['Salut, bon, alors euh on va regarder ça.', 0],
+    ['Euh bon voilà euh.', 6],
+    ['Regarde, son épaule droite monte trop tôt avant le tour.', 14],
+    ['Euh ok donc du coup voilà quoi.', 24],
+    ['Garde le poids sur la jambe d\'appui, plie le genou.', 33],
+    ['Merci, à bientôt.', 45],
+  ]);
+  const plans = planifier(mots, { lecture: [[9, 13.6], [28, 32.5]], dessin: [[15, 16.5]], duree: 50 });
+  assert.equal(plans.length, 6);
+  // Les tics du bord sont rognés : « Euh ok donc du coup voilà quoi. » commence à « du »
+  assert.ok(plans[3].debut > 24.9 && plans[3].fin < 26.5, JSON.stringify(plans[3]));
+  // L'élan : le mouvement juste avant, 3 s au plus
+  assert.deepEqual(plans[2].elan, [10.88, 13.6]);
+  assert.equal(plans[2].dessin, true);
+  const meilleurs = plans.map((p, i) => [p.note, i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  assert.deepEqual(meilleurs.slice(0, 2).sort(), [2, 4], JSON.stringify(plans.map(p => p.note)));
+  const choisis = choisir(plans, 15);
+  assert.deepEqual(choisis, [false, false, true, false, true, false]);
+  const total = plans.reduce((s, p, i) => s + (choisis[i] ? dureePlan(p) : 0), 0);
+  assert.ok(total <= 16.5, String(total));
+  assert.ok(choisir(plans, 0).every(Boolean));           // « Tout » : toutes les phrases
+});
+
+test('un plan écarté n\'est pas un blanc à garder, et l\'élan part avec sa phrase', async () => {
+  const { blancs } = await import('../commun/son.js');
+  const ms = [{ debut: 2, fin: 4, morceaux: [[2, 4]] }, { debut: 5, fin: 7, morceaux: [[5, 7]] },
+    { debut: 9, fin: 11, morceaux: [[9, 11]], elan: [7.5, 9] }];
+  assert.deepEqual(plages(ms, [true, false, true]), [[2, 4], [7.5, 11]]);
+  assert.deepEqual(blancs(ms, [true, false, true]), []);         // entre 4 et 7,5 il y a la phrase écartée
+  assert.deepEqual(blancs(ms, [true, true, true]).map(b => b.slice(0, 2)), [[4, 5], [7, 7.5]]);
+});
+
+test('le micro seul se cale sur le son de l\'analyse', async () => {
+  const { decalage } = await import('../commun/son.js');
+  const a = Array.from({ length: 400 }, (_, i) => (Math.sin(i / 7) > 0.6 ? -20 : -60) + (i % 13 === 0 ? 5 : 0));
+  const b = a.slice(4).concat([-60, -60, -60, -60]);     // b est en avance de 4 tranches
+  assert.equal(decalage(a, b), 4);
+});
+
+/* ───────────── La frise fine (commun/frise.js, Alexis le 06/12) ───────────── */
+test('la frise zoomée garde l\'instant sous le doigt, reste dans la vidéo, et défile près des bords', async () => {
+  const { fenetreSous, instant, defiler, heure } = await import('../commun/frise.js');
+  const v = fenetreSous(60, 0.5, 120, 8);
+  assert.deepEqual(v, [56, 64]);
+  assert.equal(instant(0.5, v, 120), 60);
+  assert.equal(instant(0.5 + 1 / 80, v, 120).toFixed(2), '60.10');     // 1/80 de la largeur = 0,1 s
+  assert.deepEqual(fenetreSous(1, 0.5, 120, 8), [0, 8]);                 // bornée au début
+  assert.deepEqual(fenetreSous(119.5, 0.5, 120, 8), [112, 120]);           // et à la fin
+  assert.ok(defiler(v, 0.02, 120, 0.1)[0] < 56);                         // doigt au bord gauche : la fenêtre recule
+  assert.deepEqual(defiler(v, 0.5, 120, 0.1), v);                        // au milieu : rien ne bouge
+  assert.equal(heure(83.47, true), '1:23,4');
+  assert.equal(heure(5.06, true), '0:05,0');
+});
+
+test('les inventions de la machine partent : boucle d\'un mot, générique de sous-titrage', async () => {
+  const { nettoyerMots } = await import('../commun/sous-titres.js');
+  const w = s => s.split(' ').map((m, k) => ({ m, t: k, f: k + 0.5 }));
+  assert.equal(nettoyerMots(w('non non non non non non')).length, 3);
+  assert.deepEqual(nettoyerMots(w('Garde ton appui. Sous-titres réalisés par la communauté')).map(x => x.m), ['Garde', 'ton', 'appui.']);
+});

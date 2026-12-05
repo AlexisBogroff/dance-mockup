@@ -103,7 +103,8 @@
   #toile.cam-glisse { cursor:grabbing; }
   /* La vidéo est sous la toile, à sa taille : iOS ne décode pas toujours les images d'une vidéo minuscule ou invisible */
   #video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
-  #piste { flex:1; min-width:0; height:28px; }
+  /* La frise du temps : commun/frise.js (garder le doigt immobile la zoome, Alexis le 06/12) */
+  #piste { flex:1; min-width:0; height:32px; display:block; cursor:pointer; }
   /* Les couleurs : les deux dernières utilisées, et un rond qui ouvre la palette (Alexis, 04/12) */
   #pinceau { position:relative; }
   .couleur { width:44px; padding:0 !important; }
@@ -245,7 +246,7 @@
       </div>
       <div class="astuce" data-t="astuceMix">Les deux réglages s'appliquent aussi pendant l'enregistrement. Si la musique couvre ta voix, monte ta voix ou baisse la vidéo.</div>
     </div>
-    <div id="frise"><span id="t-cur">0:00</span><input type="range" id="piste" min="0" max="1" step="0.01" value="0"><span id="t-fin">0:00</span></div>
+    <div id="frise"><span id="t-cur">0:00</span><canvas id="piste" aria-label="Position"></canvas><span id="t-fin">0:00</span></div>
     <div id="commandes">
       <div class="groupe">
         <button class="rond" id="moins5" title="−5 s (←)" aria-label="−5 s"><svg class="ico" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 102.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/><text x="12.5" y="15.6" font-size="8.5" font-weight="700" text-anchor="middle" class="solid" font-family="-apple-system,system-ui,sans-serif">5</text></svg></button>
@@ -592,17 +593,19 @@ $('vitesse').onclick = () => {
   L.vitesse(VITESSES[S.vitesse]);
   $('vitesse').textContent = VITESSES[S.vitesse] + '×';
 };
-let glisse = false;
-$('piste').oninput = e => { glisse = true; L.aller(+e.target.value); };
-$('piste').onchange = () => { glisse = false; $('piste').blur(); };
+/* La frise : toucher ou glisser va à l'instant ; garder le doigt immobile un instant zoome sur quelques secondes, pour
+   placer la vidéo au dixième près (Alexis, 06/12 : sur une vidéo de 2 min, on ne pouvait pas avancer d'une seconde).
+   Le geste et le dessin sont communs aux outils des coachs (../commun/frise.js). */
+let frise = null;
+import('../commun/frise.js').then(m => {
+  frise = m.friseFine($('piste'), { duree: L.d, temps: L.t, aller: L.aller, style: 'pouce', couleur: () => '#3D5CFF' });
+}).catch(e => console.warn('frise', e));
 // Un bouton cliqué ne garde pas le focus : la barre d'espace reste à la lecture
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function majPiste() {
   const d = L.d(), t = L.t();
-  const p = $('piste');
-  if (+p.max !== d && d) p.max = d;
-  if (!glisse) p.value = t;
+  if (frise) frise.dessiner();
   $('t-cur').textContent = mmss(t); $('t-fin').textContent = mmss(d);
 }
 
@@ -914,11 +917,28 @@ async function demarrer() {
   S.rec.ondataavailable = e => e.data.size && S.morceaux.push(e.data);
   S.rec.onstop = () => finir(S.rec.mimeType || type);
   S.rec.start(1000);
+  enregistrerVoix();
   S.recDebut = Date.now();
   S.journal = { v: 1, pas: 0.1, t0: performance.now(), voix: [], dessin: [], lecture: [] };
   $('rec').classList.add('encours'); $('rec-txt').textContent = T.terminer || 'Terminer';
   $('chrono').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = true));
+}
+/* Le micro seul, enregistré à côté (Alexis, 06/12 : les sous-titres disaient « n'importe quoi ») : sans la musique de la
+   vidéo commentée, la reconnaissance de sa voix dans Montage entend bien mieux. Il ne sert qu'aux sous-titres et au
+   choix des temps forts ; il reste sur l'appareil et le son du Reel reste celui de l'analyse. */
+const TYPES_VOIX = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+function enregistrerVoix() {
+  S.voix = null;
+  const pistes = S.camFlux ? S.camFlux.getAudioTracks() : [];
+  if (!pistes.length || !window.MediaRecorder) return;
+  try {
+    const type = TYPES_VOIX.find(t => MediaRecorder.isTypeSupported(t)) || '', morceaux = [];
+    const r = new MediaRecorder(new MediaStream(pistes.map(p => p.clone())), { mimeType: type || undefined, audioBitsPerSecond: 96_000 });
+    r.ondataavailable = e => e.data.size && morceaux.push(e.data);
+    S.voix = new Promise(ok => { r.onstop = () => { r.stream.getTracks().forEach(p => p.stop()); ok(new Blob(morceaux, { type: r.mimeType || type || 'audio/mp4' })); }; r.onerror = () => ok(null); });
+    S.recVoix = r; r.start(1000);
+  } catch (e) { console.warn('micro seul', e); S.voix = null; S.recVoix = null; }
 }
 function decompte() {
   return new Promise(res => {
@@ -930,7 +950,11 @@ function decompte() {
     }, 800);
   });
 }
-function arreter() { if (S.rec && S.rec.state !== 'inactive') S.rec.stop(); L.pause(); }
+function arreter() {
+  if (S.rec && S.rec.state !== 'inactive') S.rec.stop();
+  if (S.recVoix && S.recVoix.state !== 'inactive') S.recVoix.stop();
+  S.recVoix = null; L.pause();
+}
 function finir(type) {
   const mp4 = /mp4/.test(type);
   const blob = new Blob(S.morceaux, { type: mp4 ? 'video/mp4' : 'video/webm' });
@@ -973,12 +997,13 @@ document.querySelectorAll('.reseaux button').forEach(b => b.onclick = async () =
 });
 $('refaire').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); };
 /* En faire un Reel : l'enregistrement et son journal passent à Montage par le navigateur (../commun/passage.js), sans
-   être envoyés ni redemandés au coach. */
+   être envoyés ni redemandés au coach, avec le micro seul (pour les sous-titres). */
 $('monter').onclick = async () => {
   $('monter').disabled = true;
   try {
     const { deposer } = await import('../commun/passage.js');
-    await deposer('analyse', { fichier: S.fichierSortie, journal: S.journal });
+    const voix = S.voix ? await Promise.race([S.voix, new Promise(ok => setTimeout(() => ok(null), 3000))]) : null;
+    await deposer('analyse', { fichier: S.fichierSortie, journal: S.journal, voix });
     location.href = '../montage/?depuis=pov';
   } catch (e) {
     $('note-reseau').textContent = FR ? 'Le passage au montage a échoué : télécharge la vidéo, puis ouvre-la dans Montage.' : 'Could not open the editor: download the video, then open it in Montage.';

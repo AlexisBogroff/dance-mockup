@@ -17,6 +17,11 @@
   Version 3, Alexis le 06/12/2026 : plus de titre ajouté au début ni de carte de fin (le Reel part sur son propre
   compte, son nom y est déjà) ; un blanc coupé se garde d'un toucher ; la lecture du montage est sous la vidéo ;
   les sous-titres, puisque la plupart des Reels se regardent sans le son.
+  Version 4, Alexis le 06/12/2026 : « ça met toute ma vidéo dès que je parle, ça n'a pas choisi les temps forts ». Le
+  montage se fait désormais par phrases : ses mots notés et choisis pour une durée visée (20, 30, 45 s, ou tout), chaque
+  phrase gardée avec les secondes de mouvement qui la précèdent (../commun/temps-forts.js). Les sous-titres écoutent le
+  micro seul d'Analyse POV, avec un modèle bien plus juste (« ça dit n'importe quoi ») ; la frise se zoome quand on
+  garde le doigt immobile (../commun/frise.js, commune avec Analyse POV).
   La v1 (Présentation, Un détail, Carrousel, faits sans analyse du coach) est dans l'historique git (cfed464).
   Page seule, sans compte ni serveur : tout se fabrique dans le navigateur (WebCodecs, par mediabunny, copié dans
   ../commun/vendor), rien n'est envoyé. Contrôles : montage/controle.mjs (fabrique un Reel dans Chrome et le vérifie),
@@ -119,6 +124,13 @@
   .moment b { display:block; font:700 16px var(--sfd); }
   .moment span { font:500 13px var(--sf); color:var(--t2); letter-spacing:0; font-variant-numeric:tabular-nums; }
   .moment .rond { width:44px; padding:0; }
+  .moment .phrase, .moment .extrait { grid-column:1 / -1; margin:0; }
+  .moment .extrait { font:400 14px/19px var(--sf); color:var(--t2); letter-spacing:0; display:-webkit-box; -webkit-line-clamp:2;
+    -webkit-box-orient:vertical; overflow:hidden; }
+  /* La durée visée : un sélecteur segmenté, comme sur l'iPhone */
+  .segments { display:flex; gap:4px; padding:4px; margin-top:12px; border-radius:99px; background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); }
+  .segments button { flex:1; height:38px; min-width:0; padding:0 8px; background:none; box-shadow:none; font-size:15px; }
+  .segments button.on { background:var(--acc); color:var(--acc-ink); }
   #total { margin:12px 0 0; font:600 15px var(--sf); color:var(--t2); }
   #total b { color:var(--t1); }
 
@@ -152,7 +164,7 @@
 <main>
   <span class="marque"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
   <h1 data-t="titre">Ton analyse, montée en Reel</h1>
-  <p class="intro" data-t="intro">Pars de ton analyse brute, celle que tu as enregistrée dans Analyse POV. La page coupe les blancs, tu gardes les moments que tu veux, ta voix est nettoyée et tes mots s'écrivent en sous-titres. Ce que tu dis et ce que tu dessines ne changent pas.</p>
+  <p class="intro" data-t="intro">Pars de ton analyse brute, celle que tu as enregistrée dans Analyse POV. La page choisit tes temps forts pour un Reel court, tu changes ce que tu veux, ta voix est nettoyée et tes mots s'écrivent en sous-titres. Ce que tu dis et ce que tu dessines ne changent pas.</p>
 
   <h2 data-t="hAnalyse">Ton analyse</h2>
   <div id="vide">
@@ -165,15 +177,17 @@
       <button id="b-lire" aria-label="Lecture"></button><button id="garder" class="hidden" data-t="garder">Garder ce blanc</button></div>
     <button class="primary hidden" id="b-voir"></button>
     <canvas id="frise"></canvas>
-    <p class="petit" id="aide-frise" data-t="aideFrise" style="margin:6px 0 0">Sur la frise, en couleur ce qui part dans le Reel. Touche un blanc pour le garder, touche-le encore pour le couper.</p>
+    <p class="petit" id="aide-frise" data-t="aideFrise" style="margin:6px 0 0">Sur la frise, en couleur ce qui part dans le Reel. Garde le doigt immobile un instant pour zoomer et placer la vidéo à la seconde près. Touche un blanc pour le garder, touche-le encore pour le couper.</p>
     <p class="petit" id="etat"></p>
     <div class="ligne-boutons"><button class="plain" id="b-autre" data-t="autre">Choisir une autre analyse</button></div>
   </div>
   <p class="erreur" id="erreur"></p>
 
   <section id="reglages" class="hidden">
-    <h2 data-t="hMoments">Les moments</h2>
-    <p class="aide" data-t="aMoments">Un moment, c'est quand tu parles ou que tu dessines. Touche ▶ pour le revoir, décoche ceux que tu ne veux pas dans le Reel.</p>
+    <h2 data-t="hMoments">Le montage</h2>
+    <p class="aide" id="a-moments"></p>
+    <div class="segments" id="cibles"><button data-cible="20">20 s</button><button data-cible="30">30 s</button><button data-cible="45">45 s</button><button data-cible="0" data-t="tout">Tout</button></div>
+    <p class="petit" id="st-etat" style="margin:10px 0 0"></p>
     <label class="inter"><span><span data-t="iBlancs">Couper les blancs</span><small data-t="iBlancsA">Les silences entre tes phrases partent ; le rythme de tes phrases reste.</small></span>
       <span class="bascule"><input type="checkbox" id="couper" checked><i></i></span></label>
     <div id="moments"></div>
@@ -192,8 +206,6 @@
           <select id="stLangue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option><option value="pt">Português</option><option value="de">Deutsch</option></select></div>
         <div><label data-t="lCouleur">Couleur du mot dit</label><div id="couleurs"></div></div>
       </div>
-      <p class="petit" id="st-etat"></p>
-      <div id="st-texte"></div>
     </div>
 
     <details id="toi">
@@ -238,8 +250,10 @@
 import * as mb from '../commun/vendor/mediabunny.min.mjs';
 import { chargerPolices, peindreCouvert, telecharger } from '../commun/eoki-tools.js';
 import { reprendre } from '../commun/passage.js';
-import { enveloppe, parole, passages, moments, plages, blancs, cleBlanc, actifDepuisJournal, nettoyerVoix } from '../commun/son.js';
+import { enveloppe, parole, passages, moments, plages, blancs, cleBlanc, actifDepuisJournal, nettoyerVoix, decalage } from '../commun/son.js';
 import { LANGUES, transcrire, corriger, groupes, groupeA, peindreSousTitre } from '../commun/sous-titres.js';
+import { planifier, choisir, plagesActives, dureePlan } from '../commun/temps-forts.js';
+import { friseFine } from '../commun/frise.js';
 
 const $ = id => document.getElementById(id);
 
@@ -247,12 +261,12 @@ const $ = id => document.getElementById(id);
 const FR = (navigator.language || 'fr').toLowerCase().startsWith('fr');
 const T = FR ? {} : {
   titre: 'Your analysis, edited into a Reel',
-  intro: 'Start from your raw analysis, the one you recorded in POV analysis. The page cuts the silences, you keep the moments you want, your voice is cleaned up and your words are written as subtitles. What you say and what you draw stay as they are.',
+  intro: 'Start from your raw analysis, the one you recorded in POV analysis. The page picks your highlights for a short Reel, you change what you want, your voice is cleaned up and your words are written as subtitles. What you say and what you draw stay as they are.',
   hAnalyse: 'Your analysis', choisir: 'Choose my analysis', pasEncore: 'No analysis yet?', lienPov: 'Record one in POV analysis',
   pasEncore2: ', then tap "Turn it into a Reel" at the end.', autre: 'Choose another analysis',
-  hMoments: 'Moments', aMoments: 'A moment is when you speak or draw. Tap ▶ to watch it again, untick the ones you do not want in the Reel.',
+  hMoments: 'The edit', tout: 'All',
   iBlancs: 'Cut the silences', iBlancsA: 'The pauses between your sentences go; the rhythm of your sentences stays.',
-  garder: 'Keep this silence', aideFrise: 'On the strip, in colour, what goes into the Reel. Tap a silence to keep it, tap it again to cut it.',
+  garder: 'Keep this silence', aideFrise: 'On the strip, in colour, what goes into the Reel. Hold your finger still for a moment to zoom in and place the video to the second. Tap a silence to keep it, tap it again to cut it.',
   hSon: 'Sound', iVoix: 'Clean up my voice', iVoixA: 'Removes the low rumble, makes your voice clearer and its volume even.',
   hSt: 'Subtitles', iSt: 'Write my words on screen', iStA: 'Most Reels are watched without sound. Your voice is listened to on your phone, nothing is sent.',
   lStLangue: 'You speak', lCouleur: 'Colour of the spoken word',
@@ -270,14 +284,19 @@ const M = {
   depuisPov: FR ? 'Ton analyse vient d\'Analyse POV : les moments suivent ta voix et tes dessins.' : 'Your analysis comes from POV analysis: the moments follow your voice and drawings.',
   depuisFichier: FR ? 'Les moments suivent le son de la vidéo. Si une musique couvre ta voix, décoche à la main ce qui ne va pas.' : 'The moments follow the sound of the video. If music covers your voice, untick what is wrong by hand.',
   sansSon: FR ? 'Cette vidéo n\'a pas de son : elle est gardée en entier, en un seul moment.' : 'This video has no sound: it is kept whole, as one moment.',
-  moment: n => (FR ? 'Moment ' : 'Moment ') + n, dessin: FR ? 'dessin' : 'drawing',
-  total: (r, a) => FR ? `Ton Reel : <b>${r}</b>, sur ${a} d'analyse.` : `Your Reel: <b>${r}</b>, out of ${a} of analysis.`,
+  moment: n => (FR ? 'Moment ' : 'Moment ') + n, dessin: FR ? 'dessin' : 'drawing', mouvement: FR ? 'mouvement' : 'movement',
+  total: (r, a, n, N) => (FR ? `Ton Reel : <b>${r}</b>, sur ${a} d'analyse` : `Your Reel: <b>${r}</b>, out of ${a} of analysis`) + (N ? (FR ? ` · ${n} phrases sur ${N}.` : ` · ${n} of ${N} sentences.`) : '.'),
   voir: d => (FR ? 'Lire le montage · ' : 'Play the edit · ') + d,
-  stCharge: x => (FR ? 'Première fois : téléchargement de la reconnaissance de la voix (≈ 80 Mo, ensuite gardée sur l\'appareil)… ' : 'First time: downloading voice recognition (≈ 80 MB, then kept on the device)… ') + Math.round(x * 100) + ' %',
-  stEcoute: x => (FR ? 'J\'écris tes mots… ' : 'Writing your words… ') + Math.round(x * 100) + ' %',
-  stPret: FR ? 'Relis tes mots et corrige-les ici : la machine se trompe parfois, et c\'est toi qu\'on lit.' : 'Read your words and fix them here: the machine sometimes gets it wrong, and it is you people read.',
+  aAttente: FR ? 'J\'écoute ce que tu dis pour choisir tes temps forts. En attendant, tout ce que tu dis est gardé.' : 'I am listening to what you say to pick your highlights. Meanwhile, everything you say is kept.',
+  aPhrases: FR ? 'Tes temps forts : ce que tu dis en dessinant, juste après le mouvement, en peu de mots. Chaque phrase gardée part avec les secondes de danse qui la précèdent (🎬). Touche ▶ pour revoir, coche ou décoche, et corrige tes mots : ce sont eux qui s\'écrivent à l\'image.'
+    : 'Your highlights: what you say while drawing, right after the movement, in few words. Each kept sentence comes with the seconds of dance before it (🎬). Tap ▶ to watch again, tick or untick, and fix your words: they are what is written on screen.',
+  aSansSon: FR ? 'Cette vidéo n\'a pas de son : elle est gardée en entier.' : 'This video has no sound: it is kept whole.',
+  stModele: nom => nom === 'precis' ? (FR ? '≈ 560 Mo, la plus juste' : '≈ 560 MB, the most accurate') : (FR ? '≈ 250 Mo' : '≈ 250 MB'),
+  stCharge: (x, nom) => (FR ? 'Première fois : téléchargement de la reconnaissance de la voix (' : 'First time: downloading voice recognition (') + M.stModele(nom) + (FR ? ', ensuite gardée sur l\'appareil)… ' : ', then kept on the device)… ') + Math.round(x * 100) + ' %',
+  stEcoute: x => (FR ? 'J\'écoute ta voix et je cherche tes temps forts… ' : 'Listening to your voice and looking for your highlights… ') + Math.round(x * 100) + ' %',
+  stPret: FR ? 'Relis tes mots dans les phrases gardées : la machine se trompe parfois, et c\'est toi qu\'on lit.' : 'Read your words in the kept sentences: the machine sometimes gets it wrong, and it is you people read.',
   stRien: FR ? 'Aucun mot entendu. Vérifie la langue, ou coupe les sous-titres.' : 'No words heard. Check the language, or turn subtitles off.',
-  stErreur: FR ? 'Les sous-titres n\'ont pas pu s\'écrire ici (réseau, ou téléphone trop ancien). Le Reel peut partir sans : coupe les sous-titres.' : 'Subtitles could not be written here (network, or phone too old). The Reel can go without: turn subtitles off.',
+  stErreur: FR ? 'Ta voix n\'a pas pu être écoutée ici (réseau, ou téléphone trop ancien) : pas de temps forts ni de sous-titres. Le Reel peut partir sans : coupe les sous-titres.' : 'Your voice could not be listened to here (network, or phone too old): no highlights or subtitles. The Reel can go without: turn subtitles off.',
   etapeSt: FR ? 'Écriture des sous-titres' : 'Writing subtitles',
   long: FR ? ' Instagram n\'accepte pas un Reel de plus de 3 min : décoche des moments.' : ' Instagram does not accept Reels over 3 min: untick some moments.',
   aucun: FR ? 'Garde au moins un moment.' : 'Keep at least one moment.',
@@ -311,18 +330,20 @@ const P = {
 /* ───────────── Ce qui est gardé sur l'appareil (la même clé que la v1 : le coach retrouve son nom) ───────────── */
 const COULEURS = ['#F5B53D', '#3D5CFF', '#FF453A', '#30D158', '#BF5AF2', '#5AC8FA'];
 const CHAMPS = ['discipline', 'ville', 'langue', 'lien', 'stLangue'];
+const CIBLES = [20, 30, 45, 0];
 const CLE = 'eoki-montage';
-const S = { couleur: '#F5B53D', src: null, moments: [], choisis: [], gardes: new Set(), mots: null, groupes: [] };
+const S = { couleur: '#F5B53D', src: null, moments: [], choisis: [], gardes: new Set(), mots: null, groupes: [], cible: 30, vign: [] };
 try {
   const g = JSON.parse(localStorage.getItem(CLE) || '{}');
   CHAMPS.forEach(k => { if (g[k] != null) $(k).value = g[k]; });
   if (g.couleurSt) S.couleur = g.couleurSt;
+  if (CIBLES.includes(g.cible)) S.cible = g.cible;
 } catch (e) {}
 const l2 = (navigator.language || 'fr').slice(0, 2);
 if (!$('langue').value || !P[$('langue').value]) $('langue').value = l2 in P ? l2 : 'en';
 if (!$('stLangue').value || !LANGUES[$('stLangue').value]) $('stLangue').value = l2 in LANGUES ? l2 : 'en';
 function garder() {
-  const g = { couleurSt: S.couleur }; CHAMPS.forEach(k => (g[k] = $(k).value));
+  const g = { couleurSt: S.couleur, cible: S.cible }; CHAMPS.forEach(k => (g[k] = $(k).value));
   try { localStorage.setItem(CLE, JSON.stringify(g)); } catch (e) {}
   majResume();
 }
@@ -347,13 +368,14 @@ const mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 6
 $('b-choisir').onclick = $('b-autre').onclick = () => $('f-video').click();
 $('f-video').onchange = () => { const f = $('f-video').files[0]; $('f-video').value = ''; if (f) charger(f, null); };
 
-async function charger(fichier, journal) {
+async function charger(fichier, journal, voix = null) {
   $('erreur').textContent = ''; $('etat').textContent = M.lecture;
   arreterApercu();
   if (S.input) { try { S.input.dispose?.(); } catch (e) {} }
   if (S.url) URL.revokeObjectURL(S.url);
-  Object.assign(S, { fichier, journal, moments: [], choisis: [], gardes: new Set(), env: null, mono: null, mots: null, groupes: [], stPromesse: null });
-  $('st-texte').innerHTML = ''; $('st-etat').textContent = '';
+  Object.assign(S, { fichier, journal, moments: [], choisis: [], gardes: new Set(), env: null, mono: null, voixMono: null, envVoix: null, mots: null, groupes: [],
+    stPromesse: null, plansMode: 'voix', lecture: [], dessin: [], mouvementPromesse: null, vign: [] });
+  $('st-etat').textContent = '';
   S.url = URL.createObjectURL(fichier);
   $('lecteur').src = S.url; $('lecteur').load();
   $('vide').classList.add('hidden'); $('plein').classList.remove('hidden');
@@ -378,76 +400,171 @@ async function charger(fichier, journal) {
     const j = journal && journal.voix && journal.voix.length > 20 && Math.max(...journal.voix) > 0.01 ? journal : null;
     actif = j ? actifDepuisJournal(j, S.duree) : parole(S.env);
     S.depuis = j ? 'pov' : 'fichier';
+    // Le micro seul d'Analyse POV, calé sur l'analyse : c'est lui que la reconnaissance écoute (sans la musique)
+    if (voix) S.voixMono = await decoderVoix(voix).catch(e => { console.warn('micro seul', e); return null; });
   }
+  // Le mouvement (la vidéo commentée joue) et le dessin, lus dans le journal d'Analyse POV ; sinon le mouvement se lit
+  // dans les images (plus bas, mouvementImages)
+  if (journal && journal.lecture && journal.lecture.length) S.lecture = plagesActives(journal.lecture.map(Boolean), journal.pas, { min: 0.8 });
+  if (journal && journal.dessin && journal.dessin.length) S.dessin = plagesActives(journal.dessin.map(Boolean), journal.pas, { trou: 0.6, min: 0.1 });
   const ps = actif ? passages(actif, { duree: S.duree }) : [];
   S.moments = ps.length ? moments(ps) : [{ debut: 0, fin: S.duree, morceaux: [[0, S.duree]] }];
-  // Les moments où il dessine (journal d'Analyse POV) sont marqués d'un crayon
-  if (journal && journal.dessin) S.moments.forEach(m => { m.dessin = journal.dessin.some((d, k) => d && k * journal.pas >= m.debut && k * journal.pas <= m.fin); });
+  S.moments.forEach(m => { m.dessin = S.dessin.some(([a, b]) => a < m.fin && b > m.debut); });
   S.choisis = S.moments.map(() => true);
   $('etat').textContent = !S.atrack ? M.sansSon : S.depuis === 'pov' ? M.depuisPov : M.depuisFichier;
   $('reglages').classList.remove('hidden'); $('action').classList.remove('hidden'); $('b-voir').classList.remove('hidden');
   $('st-on').closest('label').classList.toggle('hidden', !S.atrack);
-  majMoments(); dessinerFrise(); vignettes();
-  if (S.atrack && $('st-on').checked) sousTitres();
+  majMoments(); vignettes();
+  if (!(journal && journal.lecture && journal.lecture.length)) S.mouvementPromesse = mouvementImages();
+  if (S.atrack) ecouterVoix();
 }
 
-/** Le son de l'analyse, en mono, à sa fréquence d'origine, calé sur le temps de la vidéo. */
-async function decoderSon() {
-  const sink = new mb.AudioBufferSink(S.atrack);
-  let x = null;
+/** Le son d'une piste, en mono, à la fréquence `rate` (celle de l'analyse), calé sur le temps de la vidéo. */
+async function monoDe(atrack, v0, duree, rate = null) {
+  const sink = new mb.AudioBufferSink(atrack);
+  let x = null, r = null;
   for await (const { buffer, timestamp } of sink.buffers()) {
-    if (!x) { S.rate = buffer.sampleRate; x = new Float32Array(Math.ceil((S.duree + 1) * S.rate)); }
-    const a = Math.round((timestamp - S.v0) * S.rate), n = buffer.length, k = 1 / buffer.numberOfChannels;
+    if (!x) { r = buffer.sampleRate; x = new Float32Array(Math.ceil((duree + 1) * r)); }
+    const a = Math.round((timestamp - v0) * r), n = buffer.length, k = 1 / buffer.numberOfChannels;
     for (let c = 0; c < buffer.numberOfChannels; c++) {
       const d = buffer.getChannelData(c);
       for (let i = 0; i < n; i++) { const j = a + i; if (j >= 0 && j < x.length) x[j] += d[i] * k; }
     }
   }
-  S.mono = x || new Float32Array(1); S.rate ||= 48000;
+  if (!x) return { x: new Float32Array(1), rate: rate || 48000 };
+  if (rate && r !== rate) {
+    const ctx = new OfflineAudioContext(1, Math.ceil(x.length * rate / r), rate);
+    const b = ctx.createBuffer(1, x.length, r); b.copyToChannel(x, 0);
+    const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start();
+    return { x: (await ctx.startRendering()).getChannelData(0), rate };
+  }
+  return { x, rate: r };
+}
+async function decoderSon() {
+  const { x, rate } = await monoDe(S.atrack, S.v0, S.duree);
+  S.mono = x; S.rate = rate;
+}
+/** Le micro seul (un fichier son d'Analyse POV), à la fréquence de l'analyse, décalé pour tomber sur elle. */
+async function decoderVoix(blob) {
+  const inp = new mb.Input({ source: new mb.BlobSource(blob), formats: mb.ALL_FORMATS });
+  const t = await inp.getPrimaryAudioTrack();
+  if (!t || !(await t.canDecode())) return null;
+  const { x } = await monoDe(t, await t.getFirstTimestamp(), S.duree, S.rate);
+  const d = decalage(S.env, enveloppe(x, S.rate)), off = Math.round(d * 0.05 * S.rate), y = new Float32Array(S.mono.length);
+  for (let i = 0; i < y.length; i++) { const j = i - off; if (j >= 0 && j < x.length) y[i] = x[j]; }
+  return y;
 }
 
-/* Les vignettes : une image au milieu de chaque moment */
+/* Le mouvement dans les images, pour une analyse choisie à la main (sans journal) : quatre images par seconde, toutes
+   petites, comparées à la précédente. Là où elles changent beaucoup, la vidéo commentée joue. */
+async function mouvementImages() {
+  try {
+    const pas = 0.25, w = 24, h = Math.max(8, Math.round(24 * S.dh / S.dw));
+    const sink = new mb.CanvasSink(S.vtrack, { width: w, height: h, fit: 'fill', poolSize: 1 });
+    const ts = Array.from({ length: Math.floor(S.duree / pas) }, (_, i) => S.v0 + i * pas);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d', { willReadFrequently: true });
+    let prec = null; const e = [];
+    for await (const r of sink.canvasesAtTimestamps(ts)) {
+      if (!r) { e.push(0); continue; }
+      cx.drawImage(r.canvas, 0, 0); const d = cx.getImageData(0, 0, w, h).data;
+      const g = new Float32Array(w * h); for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+      let s = 0; if (prec) for (let i = 0; i < g.length; i++) s += Math.abs(g[i] - prec[i]);
+      e.push(prec ? s / g.length : 0); prec = g;
+    }
+    const tri = [...e].sort((a, b) => a - b), med = tri[Math.floor(tri.length / 2)] || 0;
+    const seuil = Math.max(2, med * 1.8);
+    S.lecture = plagesActives(e.map(v => v > seuil), pas, { trou: 0.5, min: 0.8 });
+  } catch (err) { console.warn('mouvement', err); }
+}
+
+/* Les vignettes : une image par plan (dans son élan s'il en a un : on y voit le mouvement) */
 async function vignettes() {
+  const plans = S.moments, mode = S.plansMode;
   try {
     const sink = new mb.CanvasSink(S.vtrack, { width: 96, height: Math.round(96 * S.dh / S.dw) || 128, fit: 'cover', poolSize: 0 });
-    const ts = S.moments.map(m => S.v0 + (m.debut + m.fin) / 2);
+    const ts = plans.map(m => S.v0 + (m.elan ? (m.elan[0] + m.elan[1]) / 2 : (m.debut + m.fin) / 2));
     let i = 0;
     for await (const w of sink.canvasesAtTimestamps(ts)) {
+      if (S.moments !== plans || S.plansMode !== mode) return;
+      if (w) { const c = document.createElement('canvas'); c.width = w.canvas.width; c.height = w.canvas.height; c.getContext('2d').drawImage(w.canvas, 0, 0); S.vign[i] = c; }
       const c = document.querySelector(`.moment[data-i="${i}"] canvas`);
-      if (w && c) { c.width = w.canvas.width; c.height = w.canvas.height; c.getContext('2d').drawImage(w.canvas, 0, 0); }
+      if (S.vign[i] && c) { c.width = S.vign[i].width; c.height = S.vign[i].height; c.getContext('2d').drawImage(S.vign[i], 0, 0); }
       i++;
     }
   } catch (e) { console.warn('vignettes', e); }
 }
 
-/* ───────────── Les moments ───────────── */
+/* ───────────── Le montage : les plans (moments de parole, puis phrases des temps forts) ───────────── */
 const plagesChoisies = () => plages(S.moments, S.choisis, $('couper').checked, S.gardes);
 const dureeDe = ps => ps.reduce((s, [a, b]) => s + b - a, 0);
+/** Les mots d'un plan, retrouvés par le temps (une correction change leur nombre, pas leur place). */
+const motsDu = m => { const i = S.mots.findIndex(w => w.t >= m.debut - 0.05), j = S.mots.findIndex(w => w.t > m.fin + 0.05);
+  return [i < 0 ? S.mots.length : i, j < 0 ? S.mots.length : j]; };
+const texteDu = m => { if (!S.mots) return ''; const [i, j] = motsDu(m); return S.mots.slice(i, j).map(w => w.m).join(' '); };
+function ligneTexte(d, m, garde) {
+  d.querySelector('.phrase, .extrait')?.remove();
+  if (S.plansMode !== 'phrases') return;
+  if (garde) {
+    const a = document.createElement('textarea'); a.className = 'phrase'; a.value = texteDu(m);
+    a.onchange = () => { const [i, j] = motsDu(m); S.mots = corriger(S.mots, i, j, a.value); S.groupes = groupes(S.mots); };
+    d.appendChild(a);
+  } else { const p = document.createElement('p'); p.className = 'extrait'; p.textContent = texteDu(m); d.appendChild(p); }
+}
 function majMoments() {
   const z = $('moments'); z.innerHTML = '';
+  const phr = S.plansMode === 'phrases';
+  $('a-moments').textContent = phr ? M.aPhrases : S.atrack ? M.aAttente : M.aSansSon;
+  document.querySelectorAll('#cibles button').forEach(b => b.classList.toggle('on', +b.dataset.cible === S.cible));
+  $('cibles').classList.toggle('hidden', !S.atrack);
   S.moments.forEach((m, i) => {
     const d = document.createElement('div'); d.className = 'moment' + (S.choisis[i] ? '' : ' coupe'); d.dataset.i = i;
-    const parle = m.morceaux.reduce((s, [a, b]) => s + b - a, 0);
-    d.innerHTML = `<canvas></canvas><div><b>${M.moment(i + 1)}</b><span>${mmss(m.debut)} → ${mmss(m.fin)} · ${Math.round(parle)} s${m.dessin ? ' · ✏️ ' + M.dessin : ''}</span></div>
-      <button class="rond" aria-label="▶">${ICONE_PLAY}</button><span class="bascule"><input type="checkbox" ${S.choisis[i] ? 'checked' : ''} aria-label="${M.moment(i + 1)}"><i></i></span>`;
+    const parle = phr ? dureePlan(m) : m.morceaux.reduce((s, [a, b]) => s + b - a, 0);
+    const marques = [m.mouvement && '🎬 ' + M.mouvement, m.dessin && '✏️ ' + M.dessin].filter(Boolean).join(' · ');
+    const titre = phr ? mmss(m.elan ? m.elan[0] : m.debut) : M.moment(i + 1) + ' · ' + mmss(m.debut);
+    d.innerHTML = `<canvas></canvas><div><b>${titre}</b><span>${Math.round(parle)} s${marques ? ' · ' + marques : ''}</span></div>
+      <button class="rond" aria-label="▶">${ICONE_PLAY}</button><span class="bascule"><input type="checkbox" ${S.choisis[i] ? 'checked' : ''} aria-label="${titre}"><i></i></span>`;
     d.querySelector('button').onclick = () => lireApercu(plages([m], [true], $('couper').checked, S.gardes), d.querySelector('button'));
-    d.querySelector('input').onchange = e => { S.choisis[i] = e.target.checked; d.classList.toggle('coupe', !e.target.checked); majTotal(); dessinerFrise(); };
+    d.querySelector('input').onchange = e => {
+      S.choisis[i] = e.target.checked; d.classList.toggle('coupe', !e.target.checked);
+      ligneTexte(d, m, e.target.checked); majTotal();
+    };
+    if (S.vign[i]) { const c = d.querySelector('canvas'); c.width = S.vign[i].width; c.height = S.vign[i].height; c.getContext('2d').drawImage(S.vign[i], 0, 0); }
+    ligneTexte(d, m, S.choisis[i]);
     z.appendChild(d);
   });
   majTotal();
 }
-$('couper').onchange = () => { majTotal(); dessinerFrise(); };
+$('couper').onchange = () => majTotal();
 function majTotal() {
-  const r = dureeDe(plagesChoisies());
-  $('total').innerHTML = M.total(mmss(r), mmss(S.duree)) + (r > 180 ? M.long : '');
+  const r = dureeDe(plagesChoisies()), phr = S.plansMode === 'phrases';
+  $('total').innerHTML = M.total(mmss(r), mmss(S.duree), S.choisis.filter(Boolean).length, phr ? S.moments.length : 0) + (r > 180 ? M.long : '');
   $('b-voir').innerHTML = (apercu && apercu.bouton === $('b-voir') ? ICONE_PAUSE : ICONE_PLAY) + M.voir(mmss(r));
+}
+/** La durée visée : les temps forts se rechoisissent pour elle (Tout : toutes les phrases). */
+document.querySelectorAll('#cibles button').forEach(b => (b.onclick = () => {
+  S.cible = +b.dataset.cible; garder();
+  if (S.plansMode === 'phrases') { arreterApercu(); S.gardes = new Set(); S.choisis = choisir(S.moments, S.cible); }
+  majMoments();
+}));
+/** Les plans des temps forts, une fois ses mots connus : une phrase par plan, notée, avec son élan. */
+async function construirePlans() {
+  if (!S.mots || !S.mots.length) return;
+  if (S.mouvementPromesse) await S.mouvementPromesse;
+  const env = S.voixMono ? enveloppe(S.voixMono, S.rate) : S.env, act = parole(env);
+  const parlees = Array.from(env).filter((v, i) => act[i]).sort((a, b) => a - b), med = parlees[Math.floor(parlees.length / 2)] ?? -30;
+  const niveau = (a, b) => { let s = 0, n = 0; for (let i = Math.floor(a / 0.05); i < Math.min(env.length, Math.ceil(b / 0.05)); i++) if (act[i]) { s += env[i]; n++; } return n ? s / n - med : 0; };
+  arreterApercu();
+  S.moments = planifier(S.mots, { lecture: S.lecture, dessin: S.dessin, niveau, duree: S.duree });
+  S.plansMode = 'phrases'; S.gardes = new Set(); S.vign = [];
+  S.choisis = choisir(S.moments, S.cible);
+  majMoments(); vignettes();
 }
 /** Garder (ou recouper) le blanc qui commence à `a`. */
 function basculerBlanc(a) {
   const k = cleBlanc(a);
   if (S.gardes.has(k)) S.gardes.delete(k); else S.gardes.add(k);
   if (apercu && apercu.bouton === $('b-voir')) apercu.ps = plagesChoisies();
-  majTotal(); dessinerFrise();
+  majTotal();
 }
 
 /* ───────────── L'aperçu : la vidéo d'origine, qui saute ce qui est coupé ───────────── */
@@ -486,8 +603,9 @@ function boucle() {
       apercu.i++;
       if (apercu.i >= apercu.ps.length) arreterApercu();
       else {
-        // Un blanc vient d'être sauté : pendant 2,5 s, « Garder ce blanc » le remet d'un toucher (montage complet seulement)
-        if (apercu.bouton === $('b-voir') && $('couper').checked && apercu.ps[apercu.i][0] - p[1] > 0.05) saut = { a: p[1], jusqua: performance.now() + 2500 };
+        // Un blanc vient d'être sauté : pendant 2,5 s, « Garder ce blanc » le remet d'un toucher (montage complet
+        // seulement, et seulement si c'est un blanc : pas une phrase écartée)
+        if (apercu.bouton === $('b-voir') && $('couper').checked && blancs(S.moments, S.choisis, S.gardes).some(([a]) => Math.abs(a - p[1]) < 1e-3)) saut = { a: p[1], jusqua: performance.now() + 2500 };
         lecteur.currentTime = apercu.ps[apercu.i][0];
       }
     }
@@ -500,59 +618,48 @@ function boucle() {
     $('st-apercu').dataset.cle = cle;
     $('st-apercu').innerHTML = g ? g.mots.map((w, k) => `<span${cle.split(':')[1] == k ? ' class="dit"' : ''}>${echapper(w.m)}</span>`).join(' ') : '';
   }
-  if (S.duree && !$('plein').classList.contains('hidden')) dessinerFrise();
+  if (S.duree && !$('plein').classList.contains('hidden')) frise.dessiner();
   requestAnimationFrame(boucle);
 }
-requestAnimationFrame(boucle);
 
-/* La frise : toute l'analyse, le niveau du son, ce qui part dans le Reel (couleur du coach), la tête de lecture. */
-function dessinerFrise() {
-  const c = $('frise'), r = c.getBoundingClientRect(), k = devicePixelRatio || 1;
-  if (!S.duree || !r.width) return;
-  const W2 = Math.round(r.width * k), H2 = Math.round(r.height * k);
-  if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
-  const ctx = c.getContext('2d'), x = t => t / S.duree * W2, acc = S.couleur === '#FFFFFF' ? '#3D5CFF' : S.couleur;
-  ctx.clearRect(0, 0, W2, H2);
+/* La frise (../commun/frise.js, commune aux outils) : toute l'analyse, le niveau du son, ce qui part dans le Reel (couleur
+   du coach), la tête de lecture. Garder le doigt immobile la zoome sur quelques secondes. */
+const accent = () => S.couleur === '#FFFFFF' ? '#3D5CFF' : S.couleur;
+function peindreFrise(ctx, W2, H2, x, [v0, v1], k) {
+  const acc = accent(), garde = plagesChoisies();
   ctx.fillStyle = acc + '38';
-  for (const [a, b] of plagesChoisies()) ctx.fillRect(x(a), 0, Math.max(1, x(b) - x(a)), H2);
-  if (S.env) {
-    const lo = -60, n = S.env.length, garde = plagesChoisies();
+  for (const [a, b] of garde) if (b > v0 && a < v1) ctx.fillRect(x(a), 0, Math.max(1, x(b) - x(a)), H2);
+  const env = S.voixMono ? (S.envVoix ||= enveloppe(S.voixMono, S.rate)) : S.env;
+  if (env) {
+    const lo = -60, n = env.length, pas = (v1 - v0) / W2;
     for (let px = 0; px < W2; px += 2 * k) {
-      const i0 = Math.floor(px / W2 * n), i1 = Math.max(i0 + 1, Math.floor((px + 2 * k) / W2 * n));
-      let m = -120; for (let i = i0; i < i1 && i < n; i++) m = Math.max(m, S.env[i]);
-      const h = Math.max(2 * k, Math.min(1, (m - lo) / -lo) * (H2 - 12 * k)), t = px / W2 * S.duree;
+      const t = v0 + px * pas, i0 = Math.floor(t / 0.05), i1 = Math.max(i0 + 1, Math.floor((t + 2 * k * pas) / 0.05));
+      let m = -120; for (let i = i0; i < i1 && i < n; i++) m = Math.max(m, env[i]);
+      const h = Math.max(2 * k, Math.min(1, (m - lo) / -lo) * (H2 - 12 * k));
       ctx.fillStyle = garde.some(([a, b]) => t >= a && t <= b) ? acc : 'rgba(235,235,245,.28)';
       ctx.fillRect(px, (H2 - h) / 2, 1.2 * k, h);
     }
   }
-  // Les blancs entre les passages : un point quand il est coupé, un trait plein quand il est gardé
+  // Les blancs entre les plages : un point quand il est coupé, un trait plein quand il est gardé
   if ($('couper').checked) for (const [a, b, g] of blancs(S.moments, S.choisis, S.gardes)) {
-    const xm = (x(a) + x(b)) / 2;
+    if (b < v0 || a > v1) continue;
     ctx.fillStyle = g ? acc : 'rgba(235,235,245,.55)';
     if (g) ctx.fillRect(x(a), H2 - 5 * k, Math.max(2 * k, x(b) - x(a)), 3 * k);
-    else { ctx.beginPath(); ctx.arc(xm, H2 - 6 * k, 2.5 * k, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc((x(a) + x(b)) / 2, H2 - 6 * k, 2.5 * k, 0, Math.PI * 2); ctx.fill(); }
   }
-  ctx.fillStyle = '#fff'; ctx.fillRect(x(lecteur.currentTime || 0) - k, 0, 2 * k, H2);
 }
-let glisseFrise = null;
-const versTemps = e => { const r = $('frise').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * S.duree; };
-$('frise').addEventListener('pointerdown', e => { glisseFrise = { x: e.clientX, bouge: false }; $('frise').setPointerCapture(e.pointerId); arreterApercu(); lecteur.currentTime = versTemps(e); });
-$('frise').addEventListener('pointermove', e => {
-  if (!glisseFrise) return;
-  if (Math.abs(e.clientX - glisseFrise.x) > 6) glisseFrise.bouge = true;
-  if (glisseFrise.bouge) lecteur.currentTime = versTemps(e);
-});
 // Un toucher (sans glisser) sur un blanc le garde, ou le recoupe. Une cible de 16 px au moins, même pour un blanc court.
-$('frise').addEventListener('pointerup', e => {
-  const tap = glisseFrise && !glisseFrise.bouge; glisseFrise = null;
-  if (!tap || !$('couper').checked) return;
-  const r = $('frise').getBoundingClientRect(), t = versTemps(e), marge = 8 / r.width * S.duree;
+function toucherFrise(t) {
+  if (!$('couper').checked) return;
+  const r = $('frise').getBoundingClientRect(), marge = 8 / r.width * S.duree;
   const bl = blancs(S.moments, S.choisis, S.gardes).filter(([a, b]) => t >= Math.min(a, (a + b) / 2 - marge) && t <= Math.max(b, (a + b) / 2 + marge));
   if (!bl.length) return;
   const [a] = bl.sort((p, q) => Math.abs((p[0] + p[1]) / 2 - t) - Math.abs((q[0] + q[1]) / 2 - t))[0];
   basculerBlanc(a); lecteur.currentTime = Math.max(0, a - 0.5);
-});
-addEventListener('resize', dessinerFrise);
+}
+const frise = friseFine($('frise'), { duree: () => S.duree || 0, temps: () => lecteur.currentTime || 0,
+  aller: t => { if (apercu) arreterApercu(); lecteur.currentTime = t; }, toucher: toucherFrise, peindre: peindreFrise, couleur: accent });
+requestAnimationFrame(boucle);
 
 /* ───────────── Le Reel ───────────── */
 const W = 1080, H = 1920, FPS = 30, dt = 1 / FPS;
@@ -564,42 +671,35 @@ function infos() {
 }
 const echapper = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/* ───────────── Les sous-titres : ses mots, écoutés dans le téléphone, qu'il relit ───────────── */
-function sousTitres() {
+/* ───────────── Sa voix écoutée dans le téléphone : les temps forts et les sous-titres ───────────── */
+// ?voix=leger force le modèle léger (le contrôle automatique, ou un téléphone qui peine)
+const MODELE = new URLSearchParams(location.search).get('voix') === 'leger' ? 'leger' : 'auto';
+function ecouterVoix() {
   if (!S.atrack || !S.mono) return null;
-  const morceaux = S.moments.flatMap(m => m.morceaux);
-  const p = S.stPromesse = transcrire(S.mono, S.rate, morceaux, $('stLangue').value, ({ etat, x }) => {
-    if (S.stPromesse === p) $('st-etat').textContent = etat === 'chargement' ? M.stCharge(x) : M.stEcoute(x);
-  }).then(mots => {
+  // Avec le micro seul, la parole se cherche dans sa voix sans la musique ; sinon dans les moments trouvés
+  const src = S.voixMono || S.mono;
+  const morceaux = S.voixMono ? passages(parole(enveloppe(S.voixMono, S.rate)), { duree: S.duree }) : S.moments.flatMap(m => m.morceaux);
+  if (!morceaux.length) { $('st-etat').textContent = M.stRien; return null; }
+  const p = S.stPromesse = transcrire(src, S.rate, morceaux, $('stLangue').value, ({ etat, x, nom }) => {
     if (S.stPromesse !== p) return;
-    S.mots = mots; S.groupes = groupes(mots);
+    if (etat === 'chargement') $('st-etat').textContent = M.stCharge(x, nom);
+    else if (etat === 'ecoute') $('st-etat').textContent = M.stEcoute(x);
+  }, MODELE).then(async ({ mots, nom }) => {
+    if (S.stPromesse !== p) return;
+    S.mots = mots; S.groupes = groupes(mots); S.modeleVoix = nom;
     $('st-etat').textContent = mots.length ? M.stPret : M.stRien;
-    majTexte();
+    await construirePlans();
   }, e => {
-    console.warn('sous-titres', e);
+    console.warn('voix', e);
     if (S.stPromesse === p) { S.stPromesse = null; $('st-etat').textContent = M.stErreur; }
   });
   return p;
 }
-/** Les mots, un champ par moment : le coach corrige ce que la machine a mal entendu. */
-function majTexte() {
-  const z = $('st-texte'); z.innerHTML = '';
-  if (!S.mots || !S.mots.length) return;
-  const dans = m => { const i = S.mots.findIndex(w => w.t >= m.debut - 0.05), j = S.mots.findIndex(w => w.t > m.fin + 0.05);
-    return [i < 0 ? S.mots.length : i, j < 0 ? S.mots.length : j]; };
-  S.moments.forEach((m, n) => {
-    const [i, j] = dans(m); if (j <= i) return;
-    const t = document.createElement('p'); t.className = 'phrase-titre'; t.textContent = M.moment(n + 1) + ' · ' + mmss(m.debut);
-    const a = document.createElement('textarea'); a.className = 'phrase'; a.value = S.mots.slice(i, j).map(w => w.m).join(' ');
-    a.onchange = () => { const [i2, j2] = dans(m); S.mots = corriger(S.mots, i2, j2, a.value); S.groupes = groupes(S.mots); };
-    z.append(t, a);
-  });
-}
 $('st-on').onchange = () => {
-  $('st-zone').classList.toggle('hidden', !$('st-on').checked);
-  if ($('st-on').checked && !S.mots && !S.stPromesse) sousTitres();
+  $('couleurs').parentElement.classList.toggle('hidden', !$('st-on').checked); // la langue reste : elle sert aux temps forts
+  if (!S.mots && !S.stPromesse) ecouterVoix();
 };
-$('stLangue').addEventListener('change', () => { S.mots = null; S.groupes = []; $('st-texte').innerHTML = ''; if ($('st-on').checked) sousTitres(); });
+$('stLangue').addEventListener('change', () => { S.mots = null; S.groupes = []; ecouterVoix(); });
 
 /** Une image de l'analyse dans le Reel : plein cadre si elle est verticale, sinon au centre sur un fond flouté d'elle-même. */
 const flou = document.createElement('canvas'); flou.width = 54; flou.height = 96;
@@ -710,7 +810,7 @@ $('fabriquer').onclick = async () => {
     // Les sous-titres d'abord, s'ils s'écrivent encore
     if ($('st-on').checked && S.atrack && !S.mots) {
       progres(0, M.etapeSt);
-      if (!S.stPromesse) sousTitres();
+      if (!S.stPromesse) ecouterVoix();
       await S.stPromesse;
       if (!S.mots) throw new Error(M.stErreur);
     }
@@ -741,9 +841,9 @@ document.querySelectorAll('[data-copie]').forEach(b => (b.onclick = async () => 
 /* Arrivée depuis Analyse POV (« En faire un Reel ») : l'enregistrement et son journal sont déjà dans le navigateur. */
 if (new URLSearchParams(location.search).get('depuis') === 'pov') {
   const d = await reprendre('analyse');
-  if (d && d.fichier) charger(d.fichier, d.journal);
+  if (d && d.fichier) charger(d.fichier, d.journal, d.voix || null);
 }
-window.__montage = { S, infos, charger, plagesChoisies, blancs: () => blancs(S.moments, S.choisis, S.gardes) }; // pour le contrôle automatique
+window.__montage = { S, infos, charger, plagesChoisies, blancs: () => blancs(S.moments, S.choisis, S.gardes), frise }; // pour le contrôle automatique
 </script>
 </body>
 </html>

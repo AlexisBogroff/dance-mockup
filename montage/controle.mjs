@@ -1,12 +1,13 @@
-// Contrôle de l'outil Montage (OPT-1645, v2 : le montage part de l'analyse brute du coach). Dans Google Chrome, comme
+// Contrôle de l'outil Montage (OPT-1645, v2 : le montage part de l'analyse brute du coach ; v4 du 06/12 : temps forts,
+// frise zoomée, micro seul, modèle de voix plus juste). Dans Google Chrome, comme
 // un coach, deux parcours :
 //   A. une analyse choisie à la main : les moments suivent le son, le Reel sort plus court que l'analyse ;
 //   B. de bout en bout : Analyse POV enregistre (caméra et micro simulés, le micro dit des phrases), on dessine, puis
 //      « En faire un Reel » ouvre Montage avec l'enregistrement et son journal, sans rien redemander.
 // Chaque Reel est vérifié : MP4 H.264 1080 × 1920, une piste son AAC qui s'entend, la durée des moments gardés (plus de
 // carte de fin depuis le 06/12), les sous-titres écrits depuis la voix, un blanc gardé d'un toucher sur la frise, aucune
-// erreur dans la page. Le profil de Chrome reste dans <dossier-sortie>/profil : le modèle de la voix (≈ 80 Mo) ne se
-// télécharge qu'au premier passage. À lancer après chaque changement de montage/, pov/ ou commun/ :
+// erreur dans la page ; et les temps forts, la frise zoomée (Montage et Analyse POV), le micro seul. Le profil de Chrome
+// reste dans <dossier-sortie>/profil : le modèle de la voix (250 à 560 Mo) ne se télécharge qu'au premier passage. À lancer après chaque changement de montage/, pov/ ou commun/ :
 //   PLAYWRIGHT_CORE=<chemin de playwright-core> node montage/controle.mjs <dossier-sortie> [analyse.mp4]
 // Sans analyse donnée, il en fabrique une (voix de macOS, `say`, et ffmpeg). Sort en code 1 au premier écart ; les
 // fichiers restent dans <dossier-sortie> pour les regarder (planches d'images, captures).
@@ -26,10 +27,13 @@ const sortie = path.resolve(sortieArg);
 mkdirSync(sortie, { recursive: true });
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a]);
 
-/* L'analyse d'essai : cinq phrases, des blancs courts et longs, sur une image verticale qui bouge. */
+/* L'analyse d'essai : une salutation et des hésitations (à écarter), cinq corrections, des blancs courts et longs, sur
+   une image verticale qui bouge. Assez longue (≈ 45 s) pour que les temps forts de 20 s doivent choisir. */
 const voix = path.join(sortie, 'voix.wav');
-const phrases = [['Regarde bien son épaule droite.', 0.4], ['Elle monte avant le tour.', 3.5], ['Là, tu vois, le bassin part trop tard.', 0.3],
-  ['Garde le poids sur la jambe d\'appui.', 4], ['Voilà, c\'est beaucoup mieux.', 1.5]];
+const phrases = [['Salut ! Bon, alors, euh, aujourd\'hui on va regarder ta vidéo ensemble.', 2.5], ['Regarde bien son épaule droite.', 0.4],
+  ['Elle monte avant le tour.', 3.5], ['Euh, bon, voilà, euh, du coup, voilà.', 3], ['Là, tu vois, le bassin part trop tard.', 0.3],
+  ['Garde le poids sur la jambe d\'appui.', 4], ['Euh, alors, bon, en fait, euh, je sais pas trop.', 2.5], ['Voilà, c\'est beaucoup mieux.', 1.5],
+  ['Plie un peu plus le genou avant le tour, et garde la tête haute.', 1.5], ['Merci, à bientôt, salut !', 0.5]];
 if (!existsSync(voix)) {
   const morceaux = phrases.map(([p, blanc], i) => {
     const a = path.join(sortie, `p${i}.aiff`); execFileSync('say', ['-v', 'Thomas', '-o', a, p]);
@@ -74,8 +78,9 @@ page.on('console', m => { if (m.type() === 'error' && !CONNU.test(m.text())) err
 
 const attendreMoments = () => page.waitForFunction(() => window.__montage && window.__montage.S.moments.length > 0
   && !document.querySelector('#reglages').classList.contains('hidden'), null, { timeout: 120000 });
-const attendreMots = () => page.waitForFunction(() => window.__montage.S.mots || /pas pu|could not|Aucun mot|No words/.test(document.querySelector('#st-etat').textContent),
-  null, { timeout: 600000 }).then(() => page.evaluate(() => (window.__montage.S.mots || []).map(w => w.m).join(' ')));
+// Les mots, puis les temps forts (les phrases notées et choisies) ; renvoie le texte entendu et le modèle qui a écouté
+const attendreMots = () => page.waitForFunction(() => window.__montage.S.plansMode === 'phrases' || /pas pu|could not|Aucun mot|No words/.test(document.querySelector('#st-etat').textContent),
+  null, { timeout: 1200000 }).then(() => page.evaluate(() => ({ texte: (window.__montage.S.mots || []).map(w => w.m).join(' '), modele: window.__montage.S.modeleVoix })));
 const gardees = () => page.evaluate(() => window.__montage.plagesChoisies().reduce((s, [a, b]) => s + b - a, 0));
 
 async function fabriquerEtVerifier(nom) {
@@ -112,31 +117,60 @@ const a = await page.evaluate(() => ({ n: window.__montage.S.moments.length, dep
 const aGarde = await gardees();
 verifier(a.n >= 2, `A : plusieurs moments trouvés (${a.n})`);
 verifier(aGarde < a.duree - 4, `A : les blancs partent (${aGarde.toFixed(1)} s gardées sur ${a.duree.toFixed(1)} s)`);
-const motsA = await attendreMots();
-console.log('       mots entendus : ' + motsA);
+const t0 = Date.now(), { texte: motsA, modele: modeleA } = await attendreMots();
+console.log(`       mots entendus (modèle ${modeleA}, ${((Date.now() - t0) / 1000).toFixed(0)} s) : ` + motsA);
 verifier(/épaule/i.test(motsA) && /tour/i.test(motsA), 'A : les sous-titres s\'écrivent depuis la voix (« épaule », « tour »)');
 verifier(/\bd'appui\b/.test(motsA) && /\bc'est\b/.test(motsA), 'A : les mots avec apostrophe restent entiers (« d\'appui », « c\'est »)');
-const nTextes = await page.$$eval('#st-texte textarea', t => t.length);
-verifier(nTextes >= 1, `A : les mots sont modifiables, un champ par moment (${nTextes})`);
+verifier(/bassin part/i.test(motsA), 'A : « le bassin part » est bien entendu (le modèle de la v3 entendait « basse-en-par »)');
+// Les temps forts : 20 s visées, les corrections gardées, la salutation et les hésitations écartées
+await page.click('#cibles button[data-cible="20"]');
+const tf = await page.evaluate(() => { const { S } = window.__montage, t = m => S.mots.filter(w => w.t >= m.debut - 0.05 && w.t <= m.fin + 0.05).map(w => w.m).join(' ');
+  return S.moments.map((m, i) => ({ texte: t(m), garde: S.choisis[i], note: m.note, elan: m.elan })); });
+console.log('       temps forts : ' + tf.map(p => `${p.garde ? '✓' : '·'} ${p.note} « ${p.texte} »`).join('\n                     '));
+const tfGarde = await gardees();
+verifier(tf.length >= 6, `A : l'analyse est coupée en phrases (${tf.length})`);
+verifier(tfGarde <= 22 && tfGarde >= 8, `A : les temps forts tiennent dans la durée visée (${tfGarde.toFixed(1)} s pour 20 s)`);
+verifier(tf.some(p => p.garde && /épaule|bassin|genou|appui/i.test(p.texte)), 'A : une correction est gardée');
+verifier(!tf.some(p => p.garde && /salut|merci/i.test(p.texte)), 'A : la salutation et le au revoir sont écartés');
+verifier(!tf.some(p => p.garde && /^(euh|bon|voilà|alors)[\s,.]*((euh|bon|voilà|alors|du coup|en fait)[\s,.]*)*$/i.test(p.texte.trim())), 'A : une phrase faite d\'hésitations est écartée');
+const nTextes = await page.$$eval('#moments textarea', t => t.length);
+verifier(nTextes >= 1 && nTextes === tf.filter(p => p.garde).length, `A : les mots se corrigent dans chaque phrase gardée (${nTextes} champs)`);
 // Corriger un mot : « épaule » devient « ÉPAULE », le minutage reste
-await page.evaluate(() => { const t = document.querySelector('#st-texte textarea'); t.value = t.value.replace(/épaule/i, 'ÉPAULE'); t.dispatchEvent(new Event('change')); });
-verifier(await page.evaluate(() => window.__montage.S.mots.some(w => w.m.startsWith('ÉPAULE'))), 'A : un mot corrigé passe dans les sous-titres');
+const corrige = await page.evaluate(() => { const t = [...document.querySelectorAll('#moments textarea')].find(x => /épaule|bassin|genou/i.test(x.value)); if (!t) return false;
+  t.value = t.value.replace(/épaule|bassin|genou/i, m => m.toUpperCase()); t.dispatchEvent(new Event('change')); return true; });
+verifier(corrige && await page.evaluate(() => window.__montage.S.mots.some(w => /^(ÉPAULE|BASSIN|GENOU)/.test(w.m))), 'A : un mot corrigé passe dans les sous-titres');
 if (await page.$eval('#toi', d => !d.open)) await page.click('#toi summary');
 await page.fill('#discipline', 'Salsa'); await page.fill('#ville', 'Paris');
-// Garder un blanc d'un toucher sur la frise : le Reel s'allonge de ce blanc
+// La frise zoomée : doigt immobile 0,7 s, puis 10 % de la largeur ne font plus que ≈ 0,8 s (au lieu de 10 % de l'analyse)
+await page.evaluate(() => document.querySelector('#frise').scrollIntoView({ block: 'center' }));
+let fr = await page.locator('#frise').boundingBox(); const duree = await page.evaluate(() => window.__montage.S.duree);
+await page.mouse.move(fr.x + fr.width * 0.5, fr.y + fr.height / 2); await page.mouse.down();
+await page.waitForTimeout(700);
+const zoom = await page.evaluate(() => window.__montage.frise.zoom()), tz0 = await page.evaluate(() => document.querySelector('#lecteur').currentTime);
+for (let i = 1; i <= 5; i++) { await page.mouse.move(fr.x + fr.width * (0.5 + i * 0.02), fr.y + fr.height / 2); await page.waitForTimeout(30); }
+const tz1 = await page.evaluate(() => document.querySelector('#lecteur').currentTime);
+await page.mouse.up();
+verifier(zoom && Math.abs(tz1 - tz0 - 0.8) < 0.25, `A : la frise se zoome sous le doigt immobile (10 % de la largeur = ${(tz1 - tz0).toFixed(2)} s, au lieu de ${(duree / 10).toFixed(1)} s)`);
+await page.screenshot({ path: path.join(sortie, 'A-page-temps-forts.png'), fullPage: true });
+// « Tout » : toutes les phrases ; puis garder un blanc d'un toucher sur la frise : le Reel s'allonge de ce blanc
+await page.click('#cibles button[data-cible="0"]');
+const tout = await gardees();
+verifier(tout > tfGarde + 5, `A : « Tout » garde toutes les phrases (${tout.toFixed(1)} s)`);
 const bl = await page.evaluate(() => window.__montage.blancs()[0]);
 const avantBlanc = await gardees();
+// Le bouton « Tout » a fait défiler la page : la frise se remesure
 await page.evaluate(() => document.querySelector('#frise').scrollIntoView({ block: 'center' }));
-const fr = await page.locator('#frise').boundingBox(), duree = await page.evaluate(() => window.__montage.S.duree);
+fr = await page.locator('#frise').boundingBox();
 await page.mouse.click(fr.x + fr.width * ((bl[0] + bl[1]) / 2) / duree, fr.y + fr.height - 6);
 const apresBlanc = await gardees();
 verifier(Math.abs(apresBlanc - avantBlanc - (bl[1] - bl[0])) < 0.05, `A : un blanc touché sur la frise est gardé (+${(apresBlanc - avantBlanc).toFixed(2)} s pour un blanc de ${(bl[1] - bl[0]).toFixed(2)} s)`);
 verifier(!(await page.isHidden('#b-voir')), 'A : « Lire le montage » est sous la vidéo');
-await page.screenshot({ path: path.join(sortie, 'A-page.png'), fullPage: true });
-// Décocher le dernier moment : il ne doit plus compter
-await page.click(`.moment[data-i="${a.n - 1}"] .bascule input`, { force: true });
+// Décocher la dernière phrase : elle ne doit plus compter
+const nA = await page.evaluate(() => window.__montage.S.moments.length);
+await page.click(`.moment[data-i="${nA - 1}"] .bascule input`, { force: true });
 const a2 = await gardees();
-verifier(a2 < apresBlanc, `A : un moment décoché sort du Reel (${a2.toFixed(1)} s au lieu de ${apresBlanc.toFixed(1)} s)`);
+verifier(a2 < apresBlanc, `A : une phrase décochée sort du Reel (${a2.toFixed(1)} s au lieu de ${apresBlanc.toFixed(1)} s)`);
+await page.click('#cibles button[data-cible="20"]');
 await fabriquerEtVerifier('A-fichier');
 
 /* B. De bout en bout : Analyse POV, puis « En faire un Reel » */
@@ -144,15 +178,25 @@ await page.goto(base + '/pov/');
 await page.setInputFiles('#fichier', analyse);
 await page.waitForSelector('#studio:not(.hidden)', { timeout: 30000 });
 await page.waitForTimeout(1500);
+// La frise d'Analyse POV : la même, zoomée sous le doigt immobile
+const pv = await page.locator('#piste').boundingBox();
+await page.mouse.move(pv.x + pv.width * 0.5, pv.y + pv.height / 2); await page.mouse.down();
+await page.waitForTimeout(700);
+const pt0 = await page.evaluate(() => document.querySelector('#video').currentTime);
+for (let i = 1; i <= 5; i++) { await page.mouse.move(pv.x + pv.width * (0.5 + i * 0.02), pv.y + pv.height / 2); await page.waitForTimeout(30); }
+const pt1 = await page.evaluate(() => document.querySelector('#video').currentTime);
+await page.mouse.up();
+verifier(Math.abs(pt1 - pt0 - 0.8) < 0.25, `B : la frise d'Analyse POV se zoome aussi (10 % de la largeur = ${(pt1 - pt0).toFixed(2)} s)`);
+await page.evaluate(() => { document.querySelector('#video').currentTime = 0; });
 await page.click('#rec');
 await page.waitForTimeout(2600);          // le décompte
 await page.click('#lecture');
-await page.waitForTimeout(6000);
+await page.waitForTimeout(12000);
 const r = await page.locator('#toile').boundingBox();
 await page.mouse.move(r.x + r.width * 0.4, r.y + r.height * 0.4); await page.mouse.down();
 for (let i = 0; i < 15; i++) { await page.mouse.move(r.x + r.width * (0.4 + i * 0.01), r.y + r.height * (0.4 + Math.sin(i / 3) * 0.05)); await page.waitForTimeout(60); }
 await page.mouse.up();
-await page.waitForTimeout(5000);
+await page.waitForTimeout(12000);
 await page.click('#rec');
 await page.waitForSelector('#resultat:not(.hidden)', { timeout: 30000 });
 await page.screenshot({ path: path.join(sortie, 'B-pov-resultat.png') });
@@ -160,12 +204,17 @@ await page.click('#monter');
 await page.waitForURL(/montage\/\?depuis=pov/, { timeout: 15000 });
 await attendreMoments();
 const b = await page.evaluate(() => ({ n: window.__montage.S.moments.length, depuis: window.__montage.S.depuis, duree: window.__montage.S.duree,
-  journal: window.__montage.S.journal && window.__montage.S.journal.voix.length, dessin: window.__montage.S.moments.some(m => m.dessin) }));
+  journal: window.__montage.S.journal && window.__montage.S.journal.voix.length, dessin: window.__montage.S.moments.some(m => m.dessin),
+  micro: !!window.__montage.S.voixMono }));
 verifier(b.depuis === 'pov' && b.journal > 50, `B : l'enregistrement et son journal arrivent d'Analyse POV (${b.journal} mesures, ${b.duree.toFixed(1)} s)`);
 verifier(b.n >= 1, `B : moments trouvés depuis le micro (${b.n})`);
 verifier(b.dessin, 'B : le moment où le coach dessine est marqué');
-const motsB = await attendreMots();
-verifier(motsB.length > 10, `B : les sous-titres s'écrivent depuis le micro d'Analyse POV (« ${motsB.slice(0, 60)}… »)`);
+verifier(b.micro, 'B : le micro seul arrive d\'Analyse POV, calé sur l\'analyse');
+const { texte: motsB } = await attendreMots();
+verifier(motsB.length > 10, `B : les sous-titres s'écrivent depuis le micro seul d'Analyse POV (« ${motsB.slice(0, 60)}… »)`);
+const tfB = await page.evaluate(() => { const { S } = window.__montage; return { n: S.moments.length, gardes: S.choisis.filter(Boolean).length,
+  elan: S.moments.some(m => m.elan), dessin: S.moments.some((m, i) => m.dessin) }; });
+verifier(tfB.n >= 2 && tfB.elan, `B : les phrases ont leur élan, le mouvement de la vidéo commentée qui les précède (${tfB.n} phrases, ${tfB.gardes} gardées)`);
 await page.screenshot({ path: path.join(sortie, 'B-page.png'), fullPage: true });
 await fabriquerEtVerifier('B-pov');
 
