@@ -3,8 +3,10 @@
 //   A. une analyse choisie à la main : les moments suivent le son, le Reel sort plus court que l'analyse ;
 //   B. de bout en bout : Analyse POV enregistre (caméra et micro simulés, le micro dit des phrases), on dessine, puis
 //      « En faire un Reel » ouvre Montage avec l'enregistrement et son journal, sans rien redemander.
-// Chaque Reel est vérifié : MP4 H.264 1080 × 1920, une piste son AAC qui s'entend, la durée des moments gardés plus
-// la carte de fin, aucune erreur dans la page. À lancer après chaque changement de montage/, pov/ ou commun/ :
+// Chaque Reel est vérifié : MP4 H.264 1080 × 1920, une piste son AAC qui s'entend, la durée des moments gardés (plus de
+// carte de fin depuis le 06/12), les sous-titres écrits depuis la voix, un blanc gardé d'un toucher sur la frise, aucune
+// erreur dans la page. Le profil de Chrome reste dans <dossier-sortie>/profil : le modèle de la voix (≈ 80 Mo) ne se
+// télécharge qu'au premier passage. À lancer après chaque changement de montage/, pov/ ou commun/ :
 //   PLAYWRIGHT_CORE=<chemin de playwright-core> node montage/controle.mjs <dossier-sortie> [analyse.mp4]
 // Sans analyse donnée, il en fabrique une (voix de macOS, `say`, et ffmpeg). Sort en code 1 au premier écart ; les
 // fichiers restent dans <dossier-sortie> pour les regarder (planches d'images, captures).
@@ -58,10 +60,11 @@ const base = `http://127.0.0.1:${serveur.address().port}`;
 
 const echecs = [];
 const verifier = (ok, msg) => { console.log((ok ? 'ok   ' : 'ÉCHEC') + ' ' + msg); if (!ok) echecs.push(msg); };
-const navigateur = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream',
-  '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${voix}`, '--autoplay-policy=no-user-gesture-required'] });
-const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['camera', 'microphone'] });
-const page = await contexte.newPage();
+const contexte = await chromium.launchPersistentContext(path.join(sortie, 'profil'), { channel: 'chrome', headless: true,
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${voix}`,
+    '--autoplay-policy=no-user-gesture-required'],
+  viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['camera', 'microphone'] });
+const page = contexte.pages()[0] || await contexte.newPage();
 const erreurs = [];
 page.on('pageerror', e => erreurs.push(String(e)));
 // Chrome écrit cet avertissement de son propre enregistreur (MediaRecorder, dans Analyse POV) avec la caméra simulée ;
@@ -71,6 +74,8 @@ page.on('console', m => { if (m.type() === 'error' && !CONNU.test(m.text())) err
 
 const attendreMoments = () => page.waitForFunction(() => window.__montage && window.__montage.S.moments.length > 0
   && !document.querySelector('#reglages').classList.contains('hidden'), null, { timeout: 120000 });
+const attendreMots = () => page.waitForFunction(() => window.__montage.S.mots || /pas pu|could not|Aucun mot|No words/.test(document.querySelector('#st-etat').textContent),
+  null, { timeout: 600000 }).then(() => page.evaluate(() => (window.__montage.S.mots || []).map(w => w.m).join(' ')));
 const gardees = () => page.evaluate(() => window.__montage.plagesChoisies().reduce((s, [a, b]) => s + b - a, 0));
 
 async function fabriquerEtVerifier(nom) {
@@ -90,7 +95,7 @@ async function fabriquerEtVerifier(nom) {
   const v = s.streams.find(x => x.codec_type === 'video'), a = s.streams.find(x => x.codec_type === 'audio'), d = +s.format.duration;
   verifier(v && v.codec_name === 'h264' && v.width === 1080 && v.height === 1920, `${nom} : vidéo H.264 1080 × 1920 (${v && v.codec_name} ${v && v.width} × ${v && v.height})`);
   verifier(a && a.codec_name === 'aac', `${nom} : son AAC (${a ? a.codec_name : 'aucun'})`);
-  verifier(Math.abs(d - (garde + 3.2)) < 0.4, `${nom} : durée = moments gardés + carte de fin (${d.toFixed(2)} s pour ${(garde + 3.2).toFixed(2)} s)`);
+  verifier(Math.abs(d - garde) < 0.4, `${nom} : durée = moments gardés, sans carte de fin (${d.toFixed(2)} s pour ${garde.toFixed(2)} s)`);
   const vol = spawnSync('ffmpeg', ['-hide_banner', '-i', f, '-af', 'volumedetect', '-f', 'null', '-']).stderr.toString();
   const m = /mean_volume: (-?[\d.]+) dB[\s\S]*max_volume: (-?[\d.]+) dB/.exec(vol);
   verifier(m && +m[1] > -35 && +m[2] <= -0.5, `${nom} : la voix s'entend sans saturer (moyenne ${m && m[1]} dB, crête ${m && m[2]} dB)`);
@@ -107,14 +112,31 @@ const a = await page.evaluate(() => ({ n: window.__montage.S.moments.length, dep
 const aGarde = await gardees();
 verifier(a.n >= 2, `A : plusieurs moments trouvés (${a.n})`);
 verifier(aGarde < a.duree - 4, `A : les blancs partent (${aGarde.toFixed(1)} s gardées sur ${a.duree.toFixed(1)} s)`);
+const motsA = await attendreMots();
+console.log('       mots entendus : ' + motsA);
+verifier(/épaule/i.test(motsA) && /tour/i.test(motsA), 'A : les sous-titres s\'écrivent depuis la voix (« épaule », « tour »)');
+verifier(/\bd'appui\b/.test(motsA) && /\bc'est\b/.test(motsA), 'A : les mots avec apostrophe restent entiers (« d\'appui », « c\'est »)');
+const nTextes = await page.$$eval('#st-texte textarea', t => t.length);
+verifier(nTextes >= 1, `A : les mots sont modifiables, un champ par moment (${nTextes})`);
+// Corriger un mot : « épaule » devient « ÉPAULE », le minutage reste
+await page.evaluate(() => { const t = document.querySelector('#st-texte textarea'); t.value = t.value.replace(/épaule/i, 'ÉPAULE'); t.dispatchEvent(new Event('change')); });
+verifier(await page.evaluate(() => window.__montage.S.mots.some(w => w.m.startsWith('ÉPAULE'))), 'A : un mot corrigé passe dans les sous-titres');
 if (await page.$eval('#toi', d => !d.open)) await page.click('#toi summary');
-await page.fill('#nom', 'Mike Test'); await page.fill('#insta', '@mike.test'); await page.fill('#discipline', 'Salsa'); await page.fill('#ville', 'Paris');
-await page.fill('#titre', "L'erreur que je vois sur presque tous les tours");
+await page.fill('#discipline', 'Salsa'); await page.fill('#ville', 'Paris');
+// Garder un blanc d'un toucher sur la frise : le Reel s'allonge de ce blanc
+const bl = await page.evaluate(() => window.__montage.blancs()[0]);
+const avantBlanc = await gardees();
+await page.evaluate(() => document.querySelector('#frise').scrollIntoView({ block: 'center' }));
+const fr = await page.locator('#frise').boundingBox(), duree = await page.evaluate(() => window.__montage.S.duree);
+await page.mouse.click(fr.x + fr.width * ((bl[0] + bl[1]) / 2) / duree, fr.y + fr.height - 6);
+const apresBlanc = await gardees();
+verifier(Math.abs(apresBlanc - avantBlanc - (bl[1] - bl[0])) < 0.05, `A : un blanc touché sur la frise est gardé (+${(apresBlanc - avantBlanc).toFixed(2)} s pour un blanc de ${(bl[1] - bl[0]).toFixed(2)} s)`);
+verifier(!(await page.isHidden('#b-voir')), 'A : « Lire le montage » est sous la vidéo');
 await page.screenshot({ path: path.join(sortie, 'A-page.png'), fullPage: true });
 // Décocher le dernier moment : il ne doit plus compter
 await page.click(`.moment[data-i="${a.n - 1}"] .bascule input`, { force: true });
 const a2 = await gardees();
-verifier(a2 < aGarde, `A : un moment décoché sort du Reel (${a2.toFixed(1)} s au lieu de ${aGarde.toFixed(1)} s)`);
+verifier(a2 < apresBlanc, `A : un moment décoché sort du Reel (${a2.toFixed(1)} s au lieu de ${apresBlanc.toFixed(1)} s)`);
 await fabriquerEtVerifier('A-fichier');
 
 /* B. De bout en bout : Analyse POV, puis « En faire un Reel » */
@@ -142,9 +164,11 @@ const b = await page.evaluate(() => ({ n: window.__montage.S.moments.length, dep
 verifier(b.depuis === 'pov' && b.journal > 50, `B : l'enregistrement et son journal arrivent d'Analyse POV (${b.journal} mesures, ${b.duree.toFixed(1)} s)`);
 verifier(b.n >= 1, `B : moments trouvés depuis le micro (${b.n})`);
 verifier(b.dessin, 'B : le moment où le coach dessine est marqué');
+const motsB = await attendreMots();
+verifier(motsB.length > 10, `B : les sous-titres s'écrivent depuis le micro d'Analyse POV (« ${motsB.slice(0, 60)}… »)`);
 await page.screenshot({ path: path.join(sortie, 'B-page.png'), fullPage: true });
 await fabriquerEtVerifier('B-pov');
 
 verifier(!erreurs.length, 'aucune erreur dans la console' + (erreurs.length ? ' : ' + erreurs.join(' | ') : ''));
-await navigateur.close(); serveur.close();
+await contexte.close(); serveur.close();
 process.exit(echecs.length ? 1 : 0);

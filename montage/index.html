@@ -13,7 +13,10 @@
   et l'améliorer ; surtout, ne jamais laisser croire au coach qu'on sait faire l'analyse à sa place. Donc : l'entrée est
   l'enregistrement d'Analyse POV (../pov/), passé par le navigateur avec son journal (../commun/passage.js), ou une
   vidéo de ses analyses choisie à la main. La page ne rédige aucun conseil, ne dessine rien sur le geste : elle coupe,
-  règle le son, pose un titre que le coach écrit et la carte de fin commune (../commun/eoki-tools.js).
+  règle le son et écrit sous-titres de sa voix (../commun/sous-titres.js), qu'il relit et corrige.
+  Version 3, Alexis le 06/12/2026 : plus de titre ajouté au début ni de carte de fin (le Reel part sur son propre
+  compte, son nom y est déjà) ; un blanc coupé se garde d'un toucher ; la lecture du montage est sous la vidéo ;
+  les sous-titres, puisque la plupart des Reels se regardent sans le son.
   La v1 (Présentation, Un détail, Carrousel, faits sans analyse du coach) est dans l'historique git (cfed464).
   Page seule, sans compte ni serveur : tout se fabrique dans le navigateur (WebCodecs, par mediabunny, copié dans
   ../commun/vendor), rien n'est envoyé. Contrôles : montage/controle.mjs (fabrique un Reel dans Chrome et le vérifie),
@@ -80,7 +83,18 @@
     -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); }
   #b-lire .ico { width:28px; height:28px; }
   #etat { text-align:center; margin:10px 0 0; }
-  #frise { width:100%; height:64px; display:block; margin-top:12px; border-radius:12px; background:var(--surface); touch-action:none; cursor:pointer; }
+  #b-voir { width:100%; height:50px; font-size:17px; margin-top:12px; }
+  /* Les sous-titres sur l'aperçu, comme dans le Reel (même place, même style) */
+  #st-apercu { position:absolute; left:6%; right:6%; top:66%; transform:translateY(-50%); text-align:center; pointer-events:none;
+    font:700 clamp(16px, 8.5cqw, 46px)/1.12 var(--sfd); color:#fff; paint-order:stroke; -webkit-text-stroke:.16em rgba(0,0,0,.92); }
+  #ecran { container-type:inline-size; }
+  #st-apercu .dit { color:var(--st, #F5B53D); }
+  #garder { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); height:38px; font-size:14px; background:var(--glass);
+    -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); white-space:nowrap; }
+  .phrase { width:100%; min-height:64px; font-size:16px; margin-top:8px; }
+  .phrase-titre { font:600 13px var(--sf); color:var(--t2); margin:14px 0 0; letter-spacing:0; }
+  #st-etat { margin:10px 0 0; }
+  #frise { width:100%; height:72px; display:block; margin-top:12px; border-radius:12px; background:var(--surface); touch-action:none; cursor:pointer; }
   .ligne-boutons { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
   .ligne-boutons button { flex:1; min-width:150px; }
 
@@ -116,8 +130,6 @@
   .couleur { width:44px; height:44px; padding:0; border-radius:50%; }
   .couleur i { width:28px; height:28px; border-radius:50%; display:block; }
   .couleur.on { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--t1); }
-  #photo-ligne { display:flex; align-items:center; gap:12px; }
-  #photo-apercu { width:56px; height:56px; border-radius:50%; background:var(--pane) center/cover; flex:none; box-shadow:inset 0 0 0 1px var(--edge); }
 
   /* Bas de page : le bouton qui fabrique */
   #action { position:fixed; left:0; right:0; bottom:0; padding:12px 18px max(14px, env(safe-area-inset-bottom));
@@ -140,7 +152,7 @@
 <main>
   <span class="marque"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
   <h1 data-t="titre">Ton analyse, montée en Reel</h1>
-  <p class="intro" data-t="intro">Pars de ton analyse brute, celle que tu as enregistrée dans Analyse POV. La page coupe les blancs, tu gardes les moments que tu veux, ta voix est nettoyée et ta carte de fin s'ajoute. Ce que tu dis et ce que tu dessines ne changent pas.</p>
+  <p class="intro" data-t="intro">Pars de ton analyse brute, celle que tu as enregistrée dans Analyse POV. La page coupe les blancs, tu gardes les moments que tu veux, ta voix est nettoyée et tes mots s'écrivent en sous-titres. Ce que tu dis et ce que tu dessines ne changent pas.</p>
 
   <h2 data-t="hAnalyse">Ton analyse</h2>
   <div id="vide">
@@ -149,8 +161,11 @@
     <p class="aide" style="margin:0"><span data-t="pasEncore">Pas encore d'analyse ?</span> <a href="../pov/" data-t="lienPov">Fais-la dans Analyse POV</a><span data-t="pasEncore2">, puis touche « En faire un Reel » à la fin.</span></p>
   </div>
   <div id="plein" class="hidden">
-    <div id="ecran"><video id="lecteur" playsinline preload="auto"></video><button id="b-lire" aria-label="Lecture"></button></div>
+    <div id="ecran"><video id="lecteur" playsinline preload="auto"></video><div id="st-apercu"></div>
+      <button id="b-lire" aria-label="Lecture"></button><button id="garder" class="hidden" data-t="garder">Garder ce blanc</button></div>
+    <button class="primary hidden" id="b-voir"></button>
     <canvas id="frise"></canvas>
+    <p class="petit" id="aide-frise" data-t="aideFrise" style="margin:6px 0 0">Sur la frise, en couleur ce qui part dans le Reel. Touche un blanc pour le garder, touche-le encore pour le couper.</p>
     <p class="petit" id="etat"></p>
     <div class="ligne-boutons"><button class="plain" id="b-autre" data-t="autre">Choisir une autre analyse</button></div>
   </div>
@@ -163,31 +178,32 @@
       <span class="bascule"><input type="checkbox" id="couper" checked><i></i></span></label>
     <div id="moments"></div>
     <p id="total"></p>
-    <div class="ligne-boutons"><button class="primary" id="b-voir" data-t="voir">Voir le montage</button></div>
 
     <h2 data-t="hSon">Le son</h2>
     <label class="inter"><span><span data-t="iVoix">Nettoyer ma voix</span><small data-t="iVoixA">Retire le grave qui gronde, rend ta voix plus claire et son volume régulier.</small></span>
       <span class="bascule"><input type="checkbox" id="nettoyer" checked><i></i></span></label>
 
-    <h2 data-t="hTitre">Le titre (facultatif)</h2>
-    <p class="aide" data-t="aTitre">Écrit par toi, il s'affiche sur les premières secondes, avec ton nom.</p>
-    <input type="text" id="titre" maxlength="70">
+    <h2 data-t="hSt">Les sous-titres</h2>
+    <label class="inter"><span><span data-t="iSt">Écrire mes mots à l'image</span><small data-t="iStA">La plupart des Reels se regardent sans le son. Ta voix est écoutée dans ton téléphone, rien n'est envoyé.</small></span>
+      <span class="bascule"><input type="checkbox" id="st-on" checked><i></i></span></label>
+    <div id="st-zone">
+      <div class="duo">
+        <div><label for="stLangue" data-t="lStLangue">Tu parles en</label>
+          <select id="stLangue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option><option value="pt">Português</option><option value="de">Deutsch</option></select></div>
+        <div><label data-t="lCouleur">Couleur du mot dit</label><div id="couleurs"></div></div>
+      </div>
+      <p class="petit" id="st-etat"></p>
+      <div id="st-texte"></div>
+    </div>
 
     <details id="toi">
-      <summary><span data-t="hToi">Toi</span><small id="toi-resume"></small></summary>
-      <p class="aide" data-t="aToi">Pour ton nom en début de Reel, ta carte de fin (« Envoie-moi ta vidéo ») et la légende. Gardé sur cet appareil.</p>
+      <summary><span data-t="hToi">La légende</span><small id="toi-resume"></small></summary>
+      <p class="aide" data-t="aToi">Pour les hashtags et la ligne de ta bio. Gardé sur cet appareil.</p>
       <div class="duo">
-        <div><label for="nom" data-t="lNom">Ton nom (ou nom de scène)</label><input type="text" id="nom" maxlength="40" autocomplete="name"></div>
-        <div><label for="insta" data-t="lInsta">Ton Instagram</label><input type="text" id="insta" maxlength="40" placeholder="@tonnom" autocapitalize="off" autocorrect="off"></div>
         <div><label for="discipline" data-t="lDiscipline">Ce que tu enseignes</label><input type="text" id="discipline" maxlength="30" list="disciplines" placeholder="Salsa"></div>
         <div><label for="ville" data-t="lVille">Ta ville</label><input type="text" id="ville" maxlength="30" placeholder="Paris"></div>
       </div>
       <datalist id="disciplines"><option>Salsa</option><option>Bachata</option><option>Kizomba</option><option>Zouk</option><option>Hip-hop</option><option>Afro</option><option>Dancehall</option><option>Heels</option><option>Breaking</option><option>Contemporain</option><option>Jazz</option><option>Classique</option><option>Skate</option><option>Surf</option></datalist>
-      <label data-t="lPhoto">Ta photo, pour la fin (facultatif)</label>
-      <div id="photo-ligne"><span id="photo-apercu"></span><button id="b-photo" data-t="bPhoto">Choisir une photo</button><button id="b-photo-x" class="plain hidden" data-t="retirer">Retirer</button></div>
-      <input type="file" id="f-photo" accept="image/*" class="hidden">
-      <label data-t="lCouleur">Ta couleur</label>
-      <div id="couleurs"></div>
       <label for="langue" data-t="lLangue">Langue du post</label>
       <select id="langue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option></select>
       <label for="lien" data-t="lLien">Ton lien pour recevoir les vidéos (facultatif)</label>
@@ -220,10 +236,10 @@
 
 <script type="module">
 import * as mb from '../commun/vendor/mediabunny.min.mjs';
-import { POLICE, POLICE_TITRE, chargerPolices, chargerMarque, peindreCouvert, lignes, tailleQuiTient, sortie,
-  peindreCarteFin, telecharger } from '../commun/eoki-tools.js';
+import { chargerPolices, peindreCouvert, telecharger } from '../commun/eoki-tools.js';
 import { reprendre } from '../commun/passage.js';
-import { enveloppe, parole, passages, moments, plages, actifDepuisJournal, nettoyerVoix } from '../commun/son.js';
+import { enveloppe, parole, passages, moments, plages, blancs, cleBlanc, actifDepuisJournal, nettoyerVoix } from '../commun/son.js';
+import { LANGUES, transcrire, corriger, groupes, groupeA, peindreSousTitre } from '../commun/sous-titres.js';
 
 const $ = id => document.getElementById(id);
 
@@ -231,17 +247,17 @@ const $ = id => document.getElementById(id);
 const FR = (navigator.language || 'fr').toLowerCase().startsWith('fr');
 const T = FR ? {} : {
   titre: 'Your analysis, edited into a Reel',
-  intro: 'Start from your raw analysis, the one you recorded in POV analysis. The page cuts the silences, you keep the moments you want, your voice is cleaned up and your end card is added. What you say and what you draw stay as they are.',
+  intro: 'Start from your raw analysis, the one you recorded in POV analysis. The page cuts the silences, you keep the moments you want, your voice is cleaned up and your words are written as subtitles. What you say and what you draw stay as they are.',
   hAnalyse: 'Your analysis', choisir: 'Choose my analysis', pasEncore: 'No analysis yet?', lienPov: 'Record one in POV analysis',
   pasEncore2: ', then tap "Turn it into a Reel" at the end.', autre: 'Choose another analysis',
   hMoments: 'Moments', aMoments: 'A moment is when you speak or draw. Tap ▶ to watch it again, untick the ones you do not want in the Reel.',
-  iBlancs: 'Cut the silences', iBlancsA: 'The pauses between your sentences go; the rhythm of your sentences stays.', voir: 'Watch the edit',
+  iBlancs: 'Cut the silences', iBlancsA: 'The pauses between your sentences go; the rhythm of your sentences stays.',
+  garder: 'Keep this silence', aideFrise: 'On the strip, in colour, what goes into the Reel. Tap a silence to keep it, tap it again to cut it.',
   hSon: 'Sound', iVoix: 'Clean up my voice', iVoixA: 'Removes the low rumble, makes your voice clearer and its volume even.',
-  hTitre: 'Title (optional)', aTitre: 'Written by you, it shows over the first seconds, with your name.',
-  hToi: 'You', aToi: 'For your name at the start, your end card ("Send me your video") and the caption. Kept on this device.',
-  lNom: 'Your name (or stage name)', lInsta: 'Your Instagram', lDiscipline: 'What you teach', lVille: 'Your city',
-  lPhoto: 'Your photo, for the end (optional)', bPhoto: 'Choose a photo', retirer: 'Remove', lCouleur: 'Your colour',
-  lLangue: 'Post language', lLien: 'Your link to receive videos (optional)', fabriquer: 'Make the Reel', enCours: 'Making…',
+  hSt: 'Subtitles', iSt: 'Write my words on screen', iStA: 'Most Reels are watched without sound. Your voice is listened to on your phone, nothing is sent.',
+  lStLangue: 'You speak', lCouleur: 'Colour of the spoken word',
+  hToi: 'Caption', aToi: 'For the hashtags and your bio line. Kept on this device.',
+  lDiscipline: 'What you teach', lVille: 'Your city', lLangue: 'Post language', lLien: 'Your link to receive videos (optional)', fabriquer: 'Make the Reel', enCours: 'Making…',
   partager: 'Share', telecharger: 'Download', aMusique: 'Your voice is in the video. If you add music in Instagram, keep it low so you can be heard.',
   lLegende: 'Caption', lBio: 'Your bio line', copier: 'Copy', modifier: 'Edit',
 };
@@ -255,10 +271,16 @@ const M = {
   depuisFichier: FR ? 'Les moments suivent le son de la vidéo. Si une musique couvre ta voix, décoche à la main ce qui ne va pas.' : 'The moments follow the sound of the video. If music covers your voice, untick what is wrong by hand.',
   sansSon: FR ? 'Cette vidéo n\'a pas de son : elle est gardée en entier, en un seul moment.' : 'This video has no sound: it is kept whole, as one moment.',
   moment: n => (FR ? 'Moment ' : 'Moment ') + n, dessin: FR ? 'dessin' : 'drawing',
-  total: (r, a) => FR ? `Ton Reel : <b>${r}</b>, sur ${a} d'analyse (carte de fin en plus).` : `Your Reel: <b>${r}</b>, out of ${a} of analysis (plus the end card).`,
+  total: (r, a) => FR ? `Ton Reel : <b>${r}</b>, sur ${a} d'analyse.` : `Your Reel: <b>${r}</b>, out of ${a} of analysis.`,
+  voir: d => (FR ? 'Lire le montage · ' : 'Play the edit · ') + d,
+  stCharge: x => (FR ? 'Première fois : téléchargement de la reconnaissance de la voix (≈ 80 Mo, ensuite gardée sur l\'appareil)… ' : 'First time: downloading voice recognition (≈ 80 MB, then kept on the device)… ') + Math.round(x * 100) + ' %',
+  stEcoute: x => (FR ? 'J\'écris tes mots… ' : 'Writing your words… ') + Math.round(x * 100) + ' %',
+  stPret: FR ? 'Relis tes mots et corrige-les ici : la machine se trompe parfois, et c\'est toi qu\'on lit.' : 'Read your words and fix them here: the machine sometimes gets it wrong, and it is you people read.',
+  stRien: FR ? 'Aucun mot entendu. Vérifie la langue, ou coupe les sous-titres.' : 'No words heard. Check the language, or turn subtitles off.',
+  stErreur: FR ? 'Les sous-titres n\'ont pas pu s\'écrire ici (réseau, ou téléphone trop ancien). Le Reel peut partir sans : coupe les sous-titres.' : 'Subtitles could not be written here (network, or phone too old). The Reel can go without: turn subtitles off.',
+  etapeSt: FR ? 'Écriture des sous-titres' : 'Writing subtitles',
   long: FR ? ' Instagram n\'accepte pas un Reel de plus de 3 min : décoche des moments.' : ' Instagram does not accept Reels over 3 min: untick some moments.',
   aucun: FR ? 'Garde au moins un moment.' : 'Keep at least one moment.',
-  nom: FR ? 'Écris ton nom (dans « Toi »).' : 'Enter your name (under "You").',
   encodeur: FR ? 'Ce navigateur ne sait pas fabriquer la vidéo. Ouvre la page dans Chrome, ou dans Safari à jour (iPhone : iOS 17 ou plus).'
     : 'This browser cannot make the video. Open the page in Chrome, or an up-to-date Safari (iPhone: iOS 17 or later).',
   sansAac: FR ? 'Le son est en Opus : si Instagram refuse la vidéo, fabrique-la depuis Safari ou Chrome sur ordinateur.' : 'The sound is Opus: if Instagram refuses the video, make it from Safari, or Chrome on a computer.',
@@ -287,47 +309,38 @@ const P = {
 };
 
 /* ───────────── Ce qui est gardé sur l'appareil (la même clé que la v1 : le coach retrouve son nom) ───────────── */
-const COULEURS = ['#3D5CFF', '#F5B53D', '#FF453A', '#30D158', '#BF5AF2', '#FFFFFF'];
-const CHAMPS = ['nom', 'insta', 'discipline', 'ville', 'langue', 'lien', 'titre'];
+const COULEURS = ['#F5B53D', '#3D5CFF', '#FF453A', '#30D158', '#BF5AF2', '#5AC8FA'];
+const CHAMPS = ['discipline', 'ville', 'langue', 'lien', 'stLangue'];
 const CLE = 'eoki-montage';
-const S = { couleur: COULEURS[0], photo: null, src: null, moments: [], choisis: [], vignettes: [] };
+const S = { couleur: '#F5B53D', src: null, moments: [], choisis: [], gardes: new Set(), mots: null, groupes: [] };
 try {
   const g = JSON.parse(localStorage.getItem(CLE) || '{}');
-  CHAMPS.forEach(k => { if (g[k] != null && k !== 'titre') $(k).value = g[k]; });
-  if (g.couleur) S.couleur = g.couleur;
+  CHAMPS.forEach(k => { if (g[k] != null) $(k).value = g[k]; });
+  if (g.couleurSt) S.couleur = g.couleurSt;
 } catch (e) {}
 const l2 = (navigator.language || 'fr').slice(0, 2);
 if (!$('langue').value || !P[$('langue').value]) $('langue').value = l2 in P ? l2 : 'en';
+if (!$('stLangue').value || !LANGUES[$('stLangue').value]) $('stLangue').value = l2 in LANGUES ? l2 : 'en';
 function garder() {
-  const g = { couleur: S.couleur }; CHAMPS.forEach(k => (g[k] = $(k).value));
+  const g = { couleurSt: S.couleur }; CHAMPS.forEach(k => (g[k] = $(k).value));
   try { localStorage.setItem(CLE, JSON.stringify(g)); } catch (e) {}
   majResume();
 }
 CHAMPS.forEach(k => $(k).addEventListener('input', garder));
-function majResume() {
-  const n = $('nom').value.trim(), i = $('insta').value.trim().replace(/^@/, '');
-  $('toi-resume').textContent = [n, i && '@' + i].filter(Boolean).join(' · ');
-}
+function majResume() { $('toi-resume').textContent = [$('discipline').value.trim(), $('ville').value.trim()].filter(Boolean).join(' · '); }
 majResume();
-if (!$('nom').value.trim()) $('toi').open = true;
 function majCouleurs() {
   $('couleurs').innerHTML = '';
   for (const c of COULEURS) {
     const b = document.createElement('button'); b.className = 'couleur' + (c === S.couleur ? ' on' : '');
     b.innerHTML = `<i style="background:${c}"></i>`; b.setAttribute('aria-label', c);
-    b.onclick = () => { S.couleur = c; garder(); majCouleurs(); dessinerFrise(); };
+    b.onclick = () => { S.couleur = c; garder(); majCouleurs(); };
     $('couleurs').appendChild(b);
   }
-  document.documentElement.style.setProperty('--acc', S.couleur === '#FFFFFF' ? '#3D5CFF' : S.couleur);
+  document.documentElement.style.setProperty('--st', S.couleur);
 }
+if (!COULEURS.includes(S.couleur)) S.couleur = COULEURS[0];
 majCouleurs();
-$('b-photo').onclick = () => $('f-photo').click();
-$('f-photo').onchange = () => {
-  const f = $('f-photo').files[0]; if (!f) return;
-  const i = new Image(); i.onload = () => { S.photo = i; $('photo-apercu').style.backgroundImage = `url(${i.src})`; $('b-photo-x').classList.remove('hidden'); };
-  i.src = URL.createObjectURL(f); $('f-photo').value = '';
-};
-$('b-photo-x').onclick = () => { S.photo = null; $('photo-apercu').style.backgroundImage = ''; $('b-photo-x').classList.add('hidden'); };
 
 /* ───────────── L'analyse : reprise d'Analyse POV, ou choisie à la main ───────────── */
 const mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -339,7 +352,8 @@ async function charger(fichier, journal) {
   arreterApercu();
   if (S.input) { try { S.input.dispose?.(); } catch (e) {} }
   if (S.url) URL.revokeObjectURL(S.url);
-  Object.assign(S, { fichier, journal, moments: [], choisis: [], vignettes: [], env: null, mono: null });
+  Object.assign(S, { fichier, journal, moments: [], choisis: [], gardes: new Set(), env: null, mono: null, mots: null, groupes: [], stPromesse: null });
+  $('st-texte').innerHTML = ''; $('st-etat').textContent = '';
   S.url = URL.createObjectURL(fichier);
   $('lecteur').src = S.url; $('lecteur').load();
   $('vide').classList.add('hidden'); $('plein').classList.remove('hidden');
@@ -371,8 +385,10 @@ async function charger(fichier, journal) {
   if (journal && journal.dessin) S.moments.forEach(m => { m.dessin = journal.dessin.some((d, k) => d && k * journal.pas >= m.debut && k * journal.pas <= m.fin); });
   S.choisis = S.moments.map(() => true);
   $('etat').textContent = !S.atrack ? M.sansSon : S.depuis === 'pov' ? M.depuisPov : M.depuisFichier;
-  $('reglages').classList.remove('hidden'); $('action').classList.remove('hidden');
+  $('reglages').classList.remove('hidden'); $('action').classList.remove('hidden'); $('b-voir').classList.remove('hidden');
+  $('st-on').closest('label').classList.toggle('hidden', !S.atrack);
   majMoments(); dessinerFrise(); vignettes();
+  if (S.atrack && $('st-on').checked) sousTitres();
 }
 
 /** Le son de l'analyse, en mono, à sa fréquence d'origine, calé sur le temps de la vidéo. */
@@ -405,7 +421,7 @@ async function vignettes() {
 }
 
 /* ───────────── Les moments ───────────── */
-const plagesChoisies = () => plages(S.moments, S.choisis, $('couper').checked);
+const plagesChoisies = () => plages(S.moments, S.choisis, $('couper').checked, S.gardes);
 const dureeDe = ps => ps.reduce((s, [a, b]) => s + b - a, 0);
 function majMoments() {
   const z = $('moments'); z.innerHTML = '';
@@ -414,7 +430,7 @@ function majMoments() {
     const parle = m.morceaux.reduce((s, [a, b]) => s + b - a, 0);
     d.innerHTML = `<canvas></canvas><div><b>${M.moment(i + 1)}</b><span>${mmss(m.debut)} → ${mmss(m.fin)} · ${Math.round(parle)} s${m.dessin ? ' · ✏️ ' + M.dessin : ''}</span></div>
       <button class="rond" aria-label="▶">${ICONE_PLAY}</button><span class="bascule"><input type="checkbox" ${S.choisis[i] ? 'checked' : ''} aria-label="${M.moment(i + 1)}"><i></i></span>`;
-    d.querySelector('button').onclick = () => lireApercu($('couper').checked ? m.morceaux : [[m.debut, m.fin]], d.querySelector('button'));
+    d.querySelector('button').onclick = () => lireApercu(plages([m], [true], $('couper').checked, S.gardes), d.querySelector('button'));
     d.querySelector('input').onchange = e => { S.choisis[i] = e.target.checked; d.classList.toggle('coupe', !e.target.checked); majTotal(); dessinerFrise(); };
     z.appendChild(d);
   });
@@ -424,25 +440,42 @@ $('couper').onchange = () => { majTotal(); dessinerFrise(); };
 function majTotal() {
   const r = dureeDe(plagesChoisies());
   $('total').innerHTML = M.total(mmss(r), mmss(S.duree)) + (r > 180 ? M.long : '');
+  $('b-voir').innerHTML = (apercu && apercu.bouton === $('b-voir') ? ICONE_PAUSE : ICONE_PLAY) + M.voir(mmss(r));
+}
+/** Garder (ou recouper) le blanc qui commence à `a`. */
+function basculerBlanc(a) {
+  const k = cleBlanc(a);
+  if (S.gardes.has(k)) S.gardes.delete(k); else S.gardes.add(k);
+  if (apercu && apercu.bouton === $('b-voir')) apercu.ps = plagesChoisies();
+  majTotal(); dessinerFrise();
 }
 
 /* ───────────── L'aperçu : la vidéo d'origine, qui saute ce qui est coupé ───────────── */
 const lecteur = $('lecteur');
 let apercu = null; // { ps, i, bouton }
+let saut = null; // le dernier blanc sauté pendant la lecture : { a, jusqua (heure de la page) }
 function lireApercu(ps, bouton) {
   if (apercu && apercu.bouton === bouton) { arreterApercu(); return; }
   arreterApercu();
   if (!ps.length) return;
   apercu = { ps, i: 0, bouton };
-  if (bouton) bouton.innerHTML = ICONE_PAUSE;
+  if (bouton === $('b-voir')) majTotal(); else if (bouton) bouton.innerHTML = ICONE_PAUSE;
   lecteur.currentTime = ps[0][0]; lecteur.play().catch(() => {});
 }
 function arreterApercu() {
-  if (apercu && apercu.bouton) apercu.bouton.innerHTML = ICONE_PLAY;
+  const b = apercu && apercu.bouton;
   apercu = null; lecteur.pause();
+  if (b === $('b-voir')) majTotal(); else if (b) b.innerHTML = ICONE_PLAY;
 }
 $('b-voir').onclick = () => lireApercu(plagesChoisies(), $('b-voir'));
-$('b-lire').onclick = () => { if (lecteur.paused) { arreterApercu(); lecteur.play().catch(() => {}); } else arreterApercu(); };
+// Le bouton du milieu lit aussi le montage (pas l'analyse brute) : c'est ce qu'on veut voir.
+$('b-lire').onclick = () => { if (lecteur.paused) lireApercu(plagesChoisies(), $('b-voir')); else arreterApercu(); };
+$('garder').onclick = e => {
+  e.stopPropagation(); if (!saut) return;
+  const a = saut.a; saut = null; $('garder').classList.add('hidden');
+  basculerBlanc(a);
+  if (apercu) { apercu.ps = plagesChoisies(); apercu.i = Math.max(0, apercu.ps.findIndex(p => p[1] > a - 0.01)); lecteur.currentTime = Math.max(apercu.ps[apercu.i][0], a - 1); }
+};
 const majLire = () => { $('b-lire').innerHTML = lecteur.paused ? ICONE_PLAY : ICONE_PAUSE; $('b-lire').style.opacity = lecteur.paused ? 1 : 0; };
 lecteur.onplay = lecteur.onpause = majLire; majLire();
 $('ecran').onclick = e => { if (e.target === lecteur && !lecteur.paused) arreterApercu(); };
@@ -451,8 +484,21 @@ function boucle() {
     const p = apercu.ps[apercu.i];
     if (lecteur.currentTime >= p[1] - 0.03 || lecteur.currentTime < p[0] - 0.5) {
       apercu.i++;
-      if (apercu.i >= apercu.ps.length) arreterApercu(); else lecteur.currentTime = apercu.ps[apercu.i][0];
+      if (apercu.i >= apercu.ps.length) arreterApercu();
+      else {
+        // Un blanc vient d'être sauté : pendant 2,5 s, « Garder ce blanc » le remet d'un toucher (montage complet seulement)
+        if (apercu.bouton === $('b-voir') && $('couper').checked && apercu.ps[apercu.i][0] - p[1] > 0.05) saut = { a: p[1], jusqua: performance.now() + 2500 };
+        lecteur.currentTime = apercu.ps[apercu.i][0];
+      }
     }
+  }
+  $('garder').classList.toggle('hidden', !(saut && performance.now() < saut.jusqua && apercu));
+  // Les sous-titres sur l'aperçu
+  const g = $('st-on').checked && S.groupes.length ? groupeA(S.groupes, lecteur.currentTime) : null;
+  const cle = g ? g.t + ':' + g.mots.findIndex((w, k) => lecteur.currentTime >= w.t && (!g.mots[k + 1] || lecteur.currentTime < g.mots[k + 1].t)) + ':' + g.mots.map(w => w.m).join(' ') : '';
+  if (cle !== $('st-apercu').dataset.cle) {
+    $('st-apercu').dataset.cle = cle;
+    $('st-apercu').innerHTML = g ? g.mots.map((w, k) => `<span${cle.split(':')[1] == k ? ' class="dit"' : ''}>${echapper(w.m)}</span>`).join(' ') : '';
   }
   if (S.duree && !$('plein').classList.contains('hidden')) dessinerFrise();
   requestAnimationFrame(boucle);
@@ -479,60 +525,81 @@ function dessinerFrise() {
       ctx.fillRect(px, (H2 - h) / 2, 1.2 * k, h);
     }
   }
+  // Les blancs entre les passages : un point quand il est coupé, un trait plein quand il est gardé
+  if ($('couper').checked) for (const [a, b, g] of blancs(S.moments, S.choisis, S.gardes)) {
+    const xm = (x(a) + x(b)) / 2;
+    ctx.fillStyle = g ? acc : 'rgba(235,235,245,.55)';
+    if (g) ctx.fillRect(x(a), H2 - 5 * k, Math.max(2 * k, x(b) - x(a)), 3 * k);
+    else { ctx.beginPath(); ctx.arc(xm, H2 - 6 * k, 2.5 * k, 0, Math.PI * 2); ctx.fill(); }
+  }
   ctx.fillStyle = '#fff'; ctx.fillRect(x(lecteur.currentTime || 0) - k, 0, 2 * k, H2);
 }
-let glisseFrise = false;
+let glisseFrise = null;
 const versTemps = e => { const r = $('frise').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * S.duree; };
-$('frise').addEventListener('pointerdown', e => { glisseFrise = true; $('frise').setPointerCapture(e.pointerId); arreterApercu(); lecteur.currentTime = versTemps(e); });
-$('frise').addEventListener('pointermove', e => { if (glisseFrise) lecteur.currentTime = versTemps(e); });
-$('frise').addEventListener('pointerup', () => (glisseFrise = false));
+$('frise').addEventListener('pointerdown', e => { glisseFrise = { x: e.clientX, bouge: false }; $('frise').setPointerCapture(e.pointerId); arreterApercu(); lecteur.currentTime = versTemps(e); });
+$('frise').addEventListener('pointermove', e => {
+  if (!glisseFrise) return;
+  if (Math.abs(e.clientX - glisseFrise.x) > 6) glisseFrise.bouge = true;
+  if (glisseFrise.bouge) lecteur.currentTime = versTemps(e);
+});
+// Un toucher (sans glisser) sur un blanc le garde, ou le recoupe. Une cible de 16 px au moins, même pour un blanc court.
+$('frise').addEventListener('pointerup', e => {
+  const tap = glisseFrise && !glisseFrise.bouge; glisseFrise = null;
+  if (!tap || !$('couper').checked) return;
+  const r = $('frise').getBoundingClientRect(), t = versTemps(e), marge = 8 / r.width * S.duree;
+  const bl = blancs(S.moments, S.choisis, S.gardes).filter(([a, b]) => t >= Math.min(a, (a + b) / 2 - marge) && t <= Math.max(b, (a + b) / 2 + marge));
+  if (!bl.length) return;
+  const [a] = bl.sort((p, q) => Math.abs((p[0] + p[1]) / 2 - t) - Math.abs((q[0] + q[1]) / 2 - t))[0];
+  basculerBlanc(a); lecteur.currentTime = Math.max(0, a - 0.5);
+});
 addEventListener('resize', dessinerFrise);
 
 /* ───────────── Le Reel ───────────── */
-const W = 1080, H = 1920, FPS = 30, dt = 1 / FPS, FIN_S = 3.2, TITRE_S = 3.4;
+const W = 1080, H = 1920, FPS = 30, dt = 1 / FPS;
 
 function infos() {
   const v = k => $(k).value.trim();
   const langue = P[v('langue')] ? v('langue') : 'fr';
-  return { nom: v('nom'), insta: v('insta').replace(/^@/, ''), discipline: v('discipline'), ville: v('ville'), lien: v('lien'),
-    titre: v('titre'), langue, couleur: S.couleur, photo: S.photo };
+  return { discipline: v('discipline'), ville: v('ville'), lien: v('lien'), langue };
 }
-function ombre(ctx, on = true) { ctx.shadowColor = on ? 'rgba(0,0,0,.55)' : 'transparent'; ctx.shadowBlur = on ? 28 : 0; ctx.shadowOffsetY = on ? 4 : 0; }
-const encre = c => (c === '#FFFFFF' || c === '#F5B53D' || c === '#30D158' ? '#0B0B0C' : '#fff');
+const echapper = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** Le titre du coach (ses mots), puis son nom : ils entrent mot à mot et repartent après TITRE_S. */
-function peindreTitre(ctx, p, t) {
-  if (t > TITRE_S + 0.4) return;
-  const a = Math.min(sortie(t / 0.3), 1 - sortie((t - TITRE_S) / 0.4));
-  let y = 250;
-  ctx.save(); ctx.globalAlpha = Math.max(0, a);
-  if (p.titre) {
-    const taille = tailleQuiTient(ctx, p.titre, 880, 3, 92, 56);
-    ctx.font = `700 ${taille}px ${POLICE_TITRE}`;
-    const ls = lignes(ctx, p.titre, 880, 3), h = taille * 1.14, lw = Math.max(...ls.map(l => ctx.measureText(l).width));
-    ctx.fillStyle = 'rgba(11,11,12,.62)'; ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2 - 40, y - 30, lw + 80, ls.length * h + 60, 36); ctx.fill();
-    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ombre(ctx);
-    const esp = ctx.measureText(' ').width; let k = 0;
-    ls.forEach((l, i) => {
-      let x = W / 2 - ctx.measureText(l).width / 2;
-      for (const m of l.split(' ')) {
-        const am = sortie((t - 0.1 - k * 0.06) / 0.28);
-        ctx.globalAlpha = Math.max(0, a) * am; ctx.fillText(m, x, y + i * h + taille * 0.92 + (1 - am) * taille * 0.3);
-        x += ctx.measureText(m).width + esp; k++;
-      }
-    });
-    y += ls.length * h + 70;
-  }
-  const nom = [p.nom, p.insta && '@' + p.insta].filter(Boolean).join('  ·  ');
-  if (nom) {
-    const ap = sortie((t - 0.35) / 0.35) * Math.max(0, a);
-    ctx.globalAlpha = ap; ombre(ctx, false); ctx.font = `700 40px ${POLICE}`;
-    const w = ctx.measureText(nom).width + 64, h = 84;
-    ctx.fillStyle = p.couleur; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, y, w, h, h / 2); ctx.fill();
-    ctx.fillStyle = encre(p.couleur); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(nom, W / 2, y + h / 2 + 2);
-  }
-  ctx.restore();
+/* ───────────── Les sous-titres : ses mots, écoutés dans le téléphone, qu'il relit ───────────── */
+function sousTitres() {
+  if (!S.atrack || !S.mono) return null;
+  const morceaux = S.moments.flatMap(m => m.morceaux);
+  const p = S.stPromesse = transcrire(S.mono, S.rate, morceaux, $('stLangue').value, ({ etat, x }) => {
+    if (S.stPromesse === p) $('st-etat').textContent = etat === 'chargement' ? M.stCharge(x) : M.stEcoute(x);
+  }).then(mots => {
+    if (S.stPromesse !== p) return;
+    S.mots = mots; S.groupes = groupes(mots);
+    $('st-etat').textContent = mots.length ? M.stPret : M.stRien;
+    majTexte();
+  }, e => {
+    console.warn('sous-titres', e);
+    if (S.stPromesse === p) { S.stPromesse = null; $('st-etat').textContent = M.stErreur; }
+  });
+  return p;
 }
+/** Les mots, un champ par moment : le coach corrige ce que la machine a mal entendu. */
+function majTexte() {
+  const z = $('st-texte'); z.innerHTML = '';
+  if (!S.mots || !S.mots.length) return;
+  const dans = m => { const i = S.mots.findIndex(w => w.t >= m.debut - 0.05), j = S.mots.findIndex(w => w.t > m.fin + 0.05);
+    return [i < 0 ? S.mots.length : i, j < 0 ? S.mots.length : j]; };
+  S.moments.forEach((m, n) => {
+    const [i, j] = dans(m); if (j <= i) return;
+    const t = document.createElement('p'); t.className = 'phrase-titre'; t.textContent = M.moment(n + 1) + ' · ' + mmss(m.debut);
+    const a = document.createElement('textarea'); a.className = 'phrase'; a.value = S.mots.slice(i, j).map(w => w.m).join(' ');
+    a.onchange = () => { const [i2, j2] = dans(m); S.mots = corriger(S.mots, i2, j2, a.value); S.groupes = groupes(S.mots); };
+    z.append(t, a);
+  });
+}
+$('st-on').onchange = () => {
+  $('st-zone').classList.toggle('hidden', !$('st-on').checked);
+  if ($('st-on').checked && !S.mots && !S.stPromesse) sousTitres();
+};
+$('stLangue').addEventListener('change', () => { S.mots = null; S.groupes = []; $('st-texte').innerHTML = ''; if ($('st-on').checked) sousTitres(); });
 
 /** Une image de l'analyse dans le Reel : plein cadre si elle est verticale, sinon au centre sur un fond flouté d'elle-même. */
 const flou = document.createElement('canvas'); flou.width = 54; flou.height = 96;
@@ -547,7 +614,7 @@ function peindreImage(ctx, img, zoom) {
   ctx.drawImage(img.src, (W - w) / 2, (H - h) / 2, w, h);
 }
 
-/** Le son du Reel : les plages bout à bout (fondu de 8 ms à chaque coupe, pas de clic), nettoyé si demandé, puis la fin muette. */
+/** Le son du Reel : les plages bout à bout (fondu de 8 ms à chaque coupe, pas de clic), nettoyé si demandé. */
 async function sonDuReel(ps, nettoyer, progres) {
   const rate = S.rate, f = Math.round(0.008 * rate);
   const longueurs = ps.map(([a, b]) => Math.round(Math.round((b - a) * FPS) / FPS * rate));
@@ -562,14 +629,13 @@ async function sonDuReel(ps, nettoyer, progres) {
     o += n;
   });
   progres(0.1);
-  const voix = nettoyer ? await nettoyerVoix(out, rate) : out;
-  const fin = new Float32Array(voix.length + Math.round(FIN_S * rate)); fin.set(voix);
-  return fin;
+  return nettoyer ? await nettoyerVoix(out, rate) : out;
 }
 
 async function fabriquerReel(p, ps, progres) {
   if (typeof VideoEncoder === 'undefined' || !(await mb.canEncodeVideo('avc', { width: W, height: H, bitrate: 8_000_000 }).catch(() => false))) throw new Error(M.encodeur);
-  await chargerPolices(); await chargerMarque();
+  await chargerPolices();
+  const st = $('st-on').checked && S.groupes.length ? S.groupes : null;
   const nettoyer = $('nettoyer').checked;
   // Le son d'abord (le nettoyage a besoin de tout le Reel pour régler le volume)
   let son = null, codecSon = null;
@@ -597,7 +663,7 @@ async function fabriquerReel(p, ps, progres) {
   };
   const s = Math.min(1, Math.max(W / S.dw, H / S.dh) * 1.06);
   const sink = new mb.CanvasSink(S.vtrack, { width: Math.round(S.dw * s / 2) * 2, height: Math.round(S.dh * s / 2) * 2, fit: 'fill', poolSize: 2 });
-  const total = ps.reduce((t, [a, b]) => t + Math.round((b - a) * FPS), 0) + Math.round(FIN_S * FPS);
+  const total = ps.reduce((t, [a, b]) => t + Math.round((b - a) * FPS), 0);
   let n = 0, der = null;
   const image = async () => { await source.add(n * dt, dt); n++; progres(0.15 + 0.84 * n / total); if (n % FPS === 0) await envoyerSon(n * dt + 1); };
   const fin = Math.max(0, S.duree - 0.05);
@@ -605,16 +671,16 @@ async function fabriquerReel(p, ps, progres) {
     // À chaque coupe dans la parole, un léger resserrement du cadre, une fois sur deux : la coupe ne saute pas aux yeux
     const zoom = $('couper').checked && k % 2 ? 1.035 : 1;
     const nk = Math.round((b - a) * FPS), ts = Array.from({ length: nk }, (_, i) => S.v0 + Math.min(fin, a + i * dt));
+    let i = 0;
     for await (const w of sink.canvasesAtTimestamps(ts)) {
       if (w) der = { src: w.canvas, w: w.canvas.width, h: w.canvas.height };
       peindreImage(ctx, der, zoom);
-      peindreTitre(ctx, p, n * dt);
-      await image();
+      // Les sous-titres suivent le temps de l'analyse : un mot coupé avec son blanc ne s'affiche pas
+      if (st) { const t = a + i * dt; peindreSousTitre(ctx, W, H, groupeA(st, t), t, S.couleur); }
+      await image(); i++;
     }
     if (der) { const c = document.createElement('canvas'); c.width = der.w; c.height = der.h; c.getContext('2d').drawImage(der.src, 0, 0); der = { ...der, src: c }; }
   }
-  // La carte de fin, commune à tous les outils.
-  for (let i = 0; i < Math.round(FIN_S * FPS); i++) { await peindreCarteFin(ctx, W, H, p, i * dt, der); await image(); }
   await envoyerSon(1e9);
   await output.finalize();
   progres(1);
@@ -626,7 +692,7 @@ const mot = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9
 function legende(p) {
   const L = P[p.langue], d = mot(p.discipline), v = mot(p.ville);
   const tags = [d && '#' + d, d && v && '#' + d + v, d && '#' + mot(L.cours) + d, p.ville && '#' + v].filter(Boolean);
-  return [p.titre || L.defaut, '', L.appel, '', tags.join(' ')].join('\n').trim();
+  return [L.defaut, '', L.appel, '', tags.join(' ')].join('\n').trim();
 }
 
 /* ───────────── Fabriquer ───────────── */
@@ -634,7 +700,6 @@ let sortieFichier = null;
 $('fabriquer').onclick = async () => {
   const p = infos(), ps = plagesChoisies(); $('erreur').textContent = '';
   if (!ps.length) { $('erreur').textContent = M.aucun; return; }
-  if (!p.nom) { $('toi').open = true; $('erreur').textContent = M.nom; $('nom').focus(); return; }
   garder(); arreterApercu();
   $('resultat').classList.remove('hidden'); document.body.style.overflow = 'hidden';
   ['apercu', 'r-actions'].forEach(id => $(id).classList.add('hidden'));
@@ -642,6 +707,13 @@ $('fabriquer').onclick = async () => {
   const progres = (x, etape) => { $('progres').firstElementChild.style.width = x * 100 + '%'; $('r-titre').textContent = M.pct(x, etape); };
   $('fabriquer').disabled = true;
   try {
+    // Les sous-titres d'abord, s'ils s'écrivent encore
+    if ($('st-on').checked && S.atrack && !S.mots) {
+      progres(0, M.etapeSt);
+      if (!S.stPromesse) sousTitres();
+      await S.stPromesse;
+      if (!S.mots) throw new Error(M.stErreur);
+    }
     const { blob, codecSon } = await fabriquerReel(p, ps, progres);
     const n = new Date(), jour = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
     sortieFichier = new File([blob], `eoki-reel-${jour}.mp4`, { type: 'video/mp4' });
@@ -671,7 +743,7 @@ if (new URLSearchParams(location.search).get('depuis') === 'pov') {
   const d = await reprendre('analyse');
   if (d && d.fichier) charger(d.fichier, d.journal);
 }
-window.__montage = { S, infos, charger, plagesChoisies }; // pour le contrôle automatique
+window.__montage = { S, infos, charger, plagesChoisies, blancs: () => blancs(S.moments, S.choisis, S.gardes) }; // pour le contrôle automatique
 </script>
 </body>
 </html>

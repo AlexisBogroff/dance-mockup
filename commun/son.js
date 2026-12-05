@@ -1,5 +1,5 @@
 // Le son des outils des coachs (OPT-1645, Alexis le 05/12) : trouver où le coach parle, regrouper ses phrases en
-// moments, couper les blancs, et nettoyer sa voix. Les fonctions de découpe sont pures (des tableaux de nombres) :
+// moments, couper les blancs (et garder ceux qu'il veut, Alexis le 06/12), et nettoyer sa voix. Les fonctions de découpe sont pures (des tableaux de nombres) :
 // elles se testent sans navigateur (montage/decoupe.test.mjs). Le nettoyage passe par l'audio du navigateur, hors ligne.
 
 const PAS = 0.05; // une mesure toutes les 50 ms
@@ -54,8 +54,14 @@ export function moments(ps, { ecart = 2.5 } = {}) {
   return out;
 }
 
-/** Ce qui part dans le Reel : les moments choisis, sans leurs blancs (`couper`), ou avec, jusqu'au moment suivant. */
-export function plages(ms, choisis, couper = true) {
+/** La clé d'un blanc : l'instant où il commence (la fin du passage d'avant), au centième. */
+export const cleBlanc = a => String(Math.round(a * 100));
+
+/**
+ * Ce qui part dans le Reel : les moments choisis, sans leurs blancs (`couper`), ou avec, jusqu'au moment suivant.
+ * `gardes` : les blancs que le coach a choisi de garder (clés de cleBlanc) ; ils restent dans le Reel même coupé.
+ */
+export function plages(ms, choisis, couper = true, gardes = new Set()) {
   const out = [];
   ms.forEach((m, i) => {
     if (!choisis[i]) return;
@@ -63,8 +69,18 @@ export function plages(ms, choisis, couper = true) {
     else out.push([m.debut, choisis[i + 1] && ms[i + 1] ? ms[i + 1].debut : m.fin]);
   });
   const joints = [];
-  for (const p of out) { const d = joints[joints.length - 1]; if (d && p[0] <= d[1] + 1e-3) d[1] = Math.max(d[1], p[1]); else joints.push(p); }
+  for (const p of out) {
+    const d = joints[joints.length - 1];
+    if (d && (p[0] <= d[1] + 1e-3 || gardes.has(cleBlanc(d[1])))) d[1] = Math.max(d[1], p[1]); else joints.push(p);
+  }
   return joints;
+}
+
+/** Les blancs entre les passages des moments choisis : [debut, fin, garde], ceux que le coach peut garder d'un toucher. */
+export function blancs(ms, choisis, gardes = new Set()) {
+  const ps = plages(ms, choisis, true), out = [];
+  for (let k = 1; k < ps.length; k++) out.push([ps[k - 1][1], ps[k][0], gardes.has(cleBlanc(ps[k - 1][1]))]);
+  return out;
 }
 
 /** Les tranches actives d'un journal d'Analyse POV (le micro seul, mesuré pendant l'enregistrement, et le dessin),

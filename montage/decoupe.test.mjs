@@ -44,3 +44,30 @@ test('le journal d\'Analyse POV : le micro seul, et le dessin compte comme actif
   assert.equal(ps.length, 2);
   assert.ok(ps[1][0] < 6 && ps[1][1] > 7, JSON.stringify(ps));
 });
+
+test('un blanc gardé reste dans le Reel, les autres partent', async () => {
+  const { blancs, cleBlanc } = await import('../commun/son.js');
+  const ps = passages(actif(30, [1, 3], [4.5, 6], [12, 14]), { duree: 30 });
+  const ms = moments(ps), tous = ms.map(() => true);
+  const bl = blancs(ms, tous);
+  assert.equal(bl.length, 2);
+  const gardes = new Set([cleBlanc(bl[0][0])]);
+  const avec = plages(ms, tous, true, gardes);
+  assert.equal(avec.length, 2);                          // les deux premiers passages se rejoignent par le blanc gardé
+  assert.deepEqual(avec[0].map(x => +x.toFixed(2)), [0.85, 6.3]);
+  assert.equal(blancs(ms, tous, gardes)[0][2], true);
+});
+
+test('les sous-titres : groupes de 3 mots au plus, coupés aux pauses, et un mot corrigé garde son minutage', async () => {
+  const { groupes, groupeA, corriger } = await import('../commun/sous-titres.js');
+  const mots = [['Regarde', 0, 0.4], ['bien', 0.4, 0.6], ['son', 0.6, 0.8], ['épaule', 0.8, 1.2], ['droite.', 1.2, 1.6],
+    ['Elle', 2.5, 2.7], ['monte', 2.7, 3]].map(([m, t, f]) => ({ m, t, f }));
+  const gs = groupes(mots);
+  assert.deepEqual(gs.map(g => g.mots.map(w => w.m).join(' ')), ['Regarde bien son', 'épaule droite.', 'Elle monte']);
+  assert.equal(groupeA(gs, 0.5).mots[0].m, 'Regarde');
+  assert.equal(groupeA(gs, 2.1), null);                 // dans la pause, rien à l'écran
+  const c = corriger(mots, 3, 4, 'ÉPAULE');
+  assert.deepEqual(c[3], { m: 'ÉPAULE', t: 0.8, f: 1.2 });
+  const d = corriger(mots, 3, 5, 'épaule gauche, là');   // 3 mots au lieu de 2 : le même temps, partagé
+  assert.equal(d.length, 8); assert.equal(d[3].t, 0.8); assert.ok(Math.abs(d[5].f - 1.6) < 1e-6);
+});
