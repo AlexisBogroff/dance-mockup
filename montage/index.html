@@ -8,13 +8,16 @@
 <title>Eoki Tools · Montage</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-8%20-6%20176%20146%22%3E%3Cg%20transform%3D%22translate%2810.249%20-1.17%29%20scale%280.872%29%22%3E%3Cpath%20fill%3D%22%234D6BFF%22%20d%3D%22M66%2016H94C132.88%2016%20148%2031.12%20148%2070V68C148%20106.88%20132.88%20122%2094%20122H124Q125%20138.8%20128%20150Q99.8%20137.4%2080%20122H66C27.12%20122%2012%20106.88%2012%2068V70C12%2031.12%2027.12%2016%2066%2016Z%22/%3E%3Cg%20transform%3D%22translate%2811.245%200%29%20skewX%28-9%29%22%3E%3Crect%20x%3D%2255.5%22%20y%3D%2250%22%20width%3D%2215%22%20height%3D%2242%22%20rx%3D%227.5%22%20fill%3D%22%23FFFFFF%22/%3E%3Crect%20x%3D%2289.5%22%20y%3D%2250%22%20width%3D%2215%22%20height%3D%2242%22%20rx%3D%227.5%22%20fill%3D%22%23FFFFFF%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <!--
-  Eoki Tools · Montage (OPT-1645, Alexis le 05/12/2026) : le coach entre son nom, sa discipline, ce qui le distingue et
-  quelques vidéos de lui ; la page fabrique un Reel ou un carrousel Instagram à son nom, qui le met en avant et finit
-  par « Envoie-moi ta vidéo » (la carte de fin commune, ../commun/eoki-tools.js). Le service d'Eoki (le retour annoté)
-  se montre sans être nommé : un trait qui entoure un geste, un arrêt sur image, une petite bulle en fin.
-  Page seule, sans compte ni serveur, comme l'outil POV : tout se fabrique dans le navigateur (WebCodecs, par
-  mediabunny, copié dans ../commun/vendor), rien n'est envoyé. Pas de musique : le coach la pose dans Instagram, qui
-  gère les droits. Contrôle : montage/controle.mjs (fabrique les trois formats dans Chrome et vérifie les fichiers).
+  Eoki Tools · Montage (OPT-1645). Version 2, Alexis le 05/12/2026 : le montage « part de la base brute du prof, qui
+  aurait fait l'annotation dans l'autre app », et se contente de choisir des moments, couper les blancs, nettoyer la voix
+  et l'améliorer ; surtout, ne jamais laisser croire au coach qu'on sait faire l'analyse à sa place. Donc : l'entrée est
+  l'enregistrement d'Analyse POV (../pov/), passé par le navigateur avec son journal (../commun/passage.js), ou une
+  vidéo de ses analyses choisie à la main. La page ne rédige aucun conseil, ne dessine rien sur le geste : elle coupe,
+  règle le son, pose un titre que le coach écrit et la carte de fin commune (../commun/eoki-tools.js).
+  La v1 (Présentation, Un détail, Carrousel, faits sans analyse du coach) est dans l'historique git (cfed464).
+  Page seule, sans compte ni serveur : tout se fabrique dans le navigateur (WebCodecs, par mediabunny, copié dans
+  ../commun/vendor), rien n'est envoyé. Contrôles : montage/controle.mjs (fabrique un Reel dans Chrome et le vérifie),
+  montage/decoupe.test.mjs (la découpe, sans navigateur).
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +35,7 @@
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:var(--bg); color:var(--t1); font:400 17px/1.3 var(--sf); letter-spacing:-.022em;
     -webkit-font-smoothing:antialiased; }
+  a { color:var(--acc-t); }
   button { font:600 15px var(--sf); letter-spacing:-.01em; color:var(--t1); border:0; background:var(--pane); border-radius:99px;
     height:44px; min-width:44px; padding:0 16px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
     cursor:pointer; touch-action:manipulation; box-shadow:inset 0 0 0 1px var(--edge); transition:transform .25s var(--spring), background .2s, opacity .2s; }
@@ -40,8 +44,9 @@
   button:disabled { opacity:.4; cursor:default; }
   button.primary { background:var(--acc); color:var(--acc-ink); box-shadow:none; }
   button.plain { background:none; box-shadow:none; color:var(--acc-t); }
+  .ico { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ico .solid { fill:currentColor; stroke:none; }
   .hidden { display:none !important; }
-  input[type=range] { accent-color:var(--acc); width:100%; }
 
   .marque { display:inline-flex; align-items:center; gap:8px; font:700 24px/1 var(--sfd); white-space:nowrap; }
   .marque-logo { width:40px; height:33px; flex:none; }
@@ -51,7 +56,7 @@
 
   main { max-width:620px; margin:0 auto; padding:24px 18px calc(110px + env(safe-area-inset-bottom)); }
   h1 { font:700 34px/41px var(--sfd); letter-spacing:-.012em; margin:18px 0 8px; }
-  h2 { font:700 22px/28px var(--sfd); margin:34px 0 4px; }
+  h2 { font:700 22px/28px var(--sfd); margin:30px 0 4px; }
   .intro, .aide { color:var(--t2); margin:0 0 12px; }
   .aide { font-size:15px; line-height:20px; }
   .petit { font-size:13px; line-height:18px; color:var(--t3); letter-spacing:0; }
@@ -62,53 +67,67 @@
   textarea { resize:vertical; min-height:84px; line-height:1.35; }
   .duo { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
   @media (max-width:440px) { .duo { grid-template-columns:1fr; } }
+  .erreur { color:var(--red-t); font-size:15px; min-height:18px; margin:8px 0 0; }
 
-  /* Couleurs */
+  /* L'analyse */
+  #vide { display:flex; flex-direction:column; gap:10px; padding:18px; border-radius:22px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--edge); }
+  #vide .gros { height:50px; font-size:17px; }
+  #ecran { position:relative; width:min(100%, 260px); margin:0 auto; aspect-ratio:9/16; border-radius:22px; overflow:hidden; background:#000;
+    box-shadow:inset 0 0 0 1px var(--edge); }
+  #ecran.paysage { width:100%; aspect-ratio:16/9; }
+  #lecteur { width:100%; height:100%; object-fit:contain; display:block; background:#000; }
+  #b-lire { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:64px; height:64px; background:var(--glass);
+    -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); }
+  #b-lire .ico { width:28px; height:28px; }
+  #etat { text-align:center; margin:10px 0 0; }
+  #frise { width:100%; height:64px; display:block; margin-top:12px; border-radius:12px; background:var(--surface); touch-action:none; cursor:pointer; }
+  .ligne-boutons { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .ligne-boutons button { flex:1; min-width:150px; }
+
+  /* Interrupteur (comme sur l'iPhone) */
+  .inter { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:12px 0 0; padding:12px 14px; border-radius:16px;
+    background:var(--pane); box-shadow:inset 0 0 0 1px var(--edge); font:600 16px var(--sf); color:var(--t1); cursor:pointer; letter-spacing:-.01em; }
+  .inter small { display:block; font:400 13px/17px var(--sf); color:var(--t2); margin-top:2px; letter-spacing:0; }
+  .bascule { position:relative; width:51px; height:31px; flex:none; }
+  .bascule input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+  .bascule i { position:absolute; inset:0; border-radius:99px; background:rgba(120,120,128,.36); transition:background .2s; pointer-events:none; }
+  .bascule i::after { content:''; position:absolute; left:2px; top:2px; width:27px; height:27px; border-radius:50%; background:#fff;
+    box-shadow:0 3px 8px rgba(0,0,0,.25); transition:transform .25s var(--spring); }
+  .bascule input:checked + i { background:var(--acc); }
+  .bascule input:checked + i::after { transform:translateX(20px); }
+
+  /* Les moments */
+  #moments { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .moment { display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:12px; padding:8px 12px 8px 8px; border-radius:18px;
+    background:var(--surface); box-shadow:inset 0 0 0 1px var(--edge); transition:opacity .2s; }
+  .moment.coupe { opacity:.45; }
+  .moment canvas { width:48px; height:64px; border-radius:10px; background:#000; object-fit:cover; display:block; }
+  .moment b { display:block; font:700 16px var(--sfd); }
+  .moment span { font:500 13px var(--sf); color:var(--t2); letter-spacing:0; font-variant-numeric:tabular-nums; }
+  .moment .rond { width:44px; padding:0; }
+  #total { margin:12px 0 0; font:600 15px var(--sf); color:var(--t2); }
+  #total b { color:var(--t1); }
+
+  details { margin-top:30px; border-radius:20px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--edge); padding:4px 16px 16px; }
+  summary { font:700 20px/28px var(--sfd); padding:12px 0 4px; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+  summary::-webkit-details-marker { display:none; }
+  summary small { font:500 14px var(--sf); color:var(--t2); letter-spacing:0; }
   #couleurs { display:flex; gap:10px; flex-wrap:wrap; }
   .couleur { width:44px; height:44px; padding:0; border-radius:50%; }
   .couleur i { width:28px; height:28px; border-radius:50%; display:block; }
   .couleur.on { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--t1); }
-  /* Photo */
   #photo-ligne { display:flex; align-items:center; gap:12px; }
   #photo-apercu { width:56px; height:56px; border-radius:50%; background:var(--pane) center/cover; flex:none; box-shadow:inset 0 0 0 1px var(--edge); }
-
-  /* Vidéos */
-  #clips { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin-top:12px; }
-  .clip { background:var(--surface); border-radius:18px; padding:8px; box-shadow:inset 0 0 0 1px var(--edge); display:flex; flex-direction:column; gap:6px; }
-  .clip .vignette { position:relative; aspect-ratio:9/16; border-radius:12px; overflow:hidden; background:#000; }
-  .clip video { width:100%; height:100%; object-fit:cover; display:block; }
-  .clip .num { position:absolute; left:8px; top:8px; background:rgba(0,0,0,.6); border-radius:99px; padding:2px 9px; font:600 13px var(--sf); }
-  .clip .actions { display:flex; gap:6px; }
-  .clip .actions button { height:36px; flex:1; font-size:13px; padding:0 8px; }
-  .clip .t { font:600 12px var(--sf); color:var(--t3); letter-spacing:0; text-align:center; font-variant-numeric:tabular-nums; }
-  #ajouter { width:100%; height:50px; margin-top:12px; }
-
-  /* Formats */
-  #formats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
-  @media (max-width:520px) { #formats { grid-template-columns:1fr; } }
-  .format { height:auto; padding:14px; border-radius:18px; flex-direction:column; align-items:flex-start; text-align:left; gap:4px; }
-  .format b { font:700 17px var(--sfd); }
-  .format span { font:400 13px/17px var(--sf); color:var(--t2); letter-spacing:0; }
-  .format.on { background:var(--acc-soft); box-shadow:inset 0 0 0 2px var(--acc); }
-  .format.on span { color:var(--t1); }
-  /* Le point à entourer, sur l'image de la première vidéo */
-  #cible { position:relative; width:min(240px, 60%); aspect-ratio:9/16; border-radius:14px; overflow:hidden; background:#000; cursor:crosshair; margin-top:6px; }
-  #cible video { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
-  #anneau { position:absolute; width:26%; aspect-ratio:1; border:3px solid var(--acc); border-radius:50%; transform:translate(-50%,-50%); pointer-events:none;
-    box-shadow:0 0 0 2px rgba(0,0,0,.35); }
 
   /* Bas de page : le bouton qui fabrique */
   #action { position:fixed; left:0; right:0; bottom:0; padding:12px 18px max(14px, env(safe-area-inset-bottom));
     background:linear-gradient(transparent, rgba(0,0,0,.92) 35%); display:flex; justify-content:center; }
   #fabriquer { width:100%; max-width:584px; height:54px; font-size:17px; }
-  .erreur { color:var(--red-t); font-size:15px; min-height:18px; margin:8px 0 0; }
 
   /* Résultat */
   #resultat { position:fixed; inset:0; background:rgba(0,0,0,.94); z-index:10; overflow:auto; }
   #resultat .carte { max-width:560px; margin:0 auto; padding:22px 18px calc(30px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; }
   #apercu { width:100%; max-height:62vh; background:var(--surface); border-radius:22px; }
-  #images { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:4px; }
-  #images img { height:min(52vh, 420px); border-radius:16px; scroll-snap-align:start; flex:none; }
   .gros { height:50px; width:100%; font-size:17px; }
   #progres { height:6px; border-radius:3px; background:var(--pane); overflow:hidden; }
   #progres i { display:block; height:100%; width:0; background:var(--acc); transition:width .2s; }
@@ -120,74 +139,75 @@
 <body>
 <main>
   <span class="marque"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
-  <h1 data-t="titre">Ton post, prêt à publier</h1>
-  <p class="intro" data-t="intro">Dis qui tu es, ajoute quelques vidéos de toi : la page monte un Reel ou un carrousel à ton nom, avec la légende. Tu n'as plus qu'à poser ta musique dans Instagram.</p>
+  <h1 data-t="titre">Ton analyse, montée en Reel</h1>
+  <p class="intro" data-t="intro">Pars de ton analyse brute, celle que tu as enregistrée dans Analyse POV. La page coupe les blancs, tu gardes les moments que tu veux, ta voix est nettoyée et ta carte de fin s'ajoute. Ce que tu dis et ce que tu dessines ne changent pas.</p>
 
-  <h2 data-t="hToi">Toi</h2>
-  <div class="duo">
-    <div><label for="nom" data-t="lNom">Ton nom (ou nom de scène)</label><input type="text" id="nom" maxlength="40" autocomplete="name"></div>
-    <div><label for="insta" data-t="lInsta">Ton Instagram</label><input type="text" id="insta" maxlength="40" placeholder="@tonnom" autocapitalize="off" autocorrect="off"></div>
-    <div><label for="discipline" data-t="lDiscipline">Ce que tu enseignes</label><input type="text" id="discipline" maxlength="30" list="disciplines" placeholder="Salsa"></div>
-    <div><label for="ville" data-t="lVille">Ta ville</label><input type="text" id="ville" maxlength="30" placeholder="Paris"></div>
+  <h2 data-t="hAnalyse">Ton analyse</h2>
+  <div id="vide">
+    <button class="gros primary" id="b-choisir" data-t="choisir">Choisir mon analyse</button>
+    <input type="file" id="f-video" accept="video/*" class="hidden">
+    <p class="aide" style="margin:0"><span data-t="pasEncore">Pas encore d'analyse ?</span> <a href="../pov/" data-t="lienPov">Fais-la dans Analyse POV</a><span data-t="pasEncore2">, puis touche « En faire un Reel » à la fin.</span></p>
   </div>
-  <datalist id="disciplines"><option>Salsa</option><option>Bachata</option><option>Kizomba</option><option>Zouk</option><option>Hip-hop</option><option>Afro</option><option>Dancehall</option><option>Heels</option><option>Breaking</option><option>Contemporain</option><option>Jazz</option><option>Classique</option><option>Skate</option><option>Surf</option></datalist>
-  <label data-t="lPhoto">Ta photo, pour la fin (facultatif)</label>
-  <div id="photo-ligne"><span id="photo-apercu"></span><button id="b-photo" data-t="bPhoto">Choisir une photo</button><button id="b-photo-x" class="plain hidden" data-t="retirer">Retirer</button></div>
-  <input type="file" id="f-photo" accept="image/*" class="hidden">
-  <label data-t="lCouleur">Ta couleur</label>
-  <div id="couleurs"></div>
-
-  <h2 data-t="hDistingue">Ce qui te distingue</h2>
-  <p class="aide" data-t="aDistingue">Une ligne chacune, courte : elles passent l'une après l'autre sur tes vidéos.</p>
-  <input type="text" id="l1" maxlength="48" placeholder="12 ans de scène">
-  <input type="text" id="l2" maxlength="48" placeholder="Champion de France 2024" style="margin-top:8px">
-  <input type="text" id="l3" maxlength="48" placeholder="Cours à Paris 11e" style="margin-top:8px">
-
-  <h2 data-t="hVideos">Tes vidéos</h2>
-  <p class="aide" data-t="aVideos">2 à 6 vidéos de toi. Sous chacune, choisis le moment à montrer. Rien n'est envoyé : tout reste sur ton appareil.</p>
-  <div id="clips"></div>
-  <button id="ajouter" data-t="ajouter">Ajouter des vidéos</button>
-  <input type="file" id="f-videos" accept="video/*" multiple class="hidden">
-
-  <h2 data-t="hFormat">Le format</h2>
-  <div id="formats">
-    <button class="format" data-f="presentation"><b data-t="fP">Présentation</b><span data-t="fPd">Reel de 12 s : tes vidéos, ton nom, ce qui te distingue.</span></button>
-    <button class="format" data-f="detail"><b data-t="fD">Un détail</b><span data-t="fDd">Reel de 12 s : un arrêt sur image, un geste entouré, ton conseil.</span></button>
-    <button class="format" data-f="carrousel"><b data-t="fC">Carrousel</b><span data-t="fCd">3 à 5 images : ta présentation, une par ligne.</span></button>
+  <div id="plein" class="hidden">
+    <div id="ecran"><video id="lecteur" playsinline preload="auto"></video><button id="b-lire" aria-label="Lecture"></button></div>
+    <canvas id="frise"></canvas>
+    <p class="petit" id="etat"></p>
+    <div class="ligne-boutons"><button class="plain" id="b-autre" data-t="autre">Choisir une autre analyse</button></div>
   </div>
-
-  <div id="opt-accroche">
-    <label for="accroche" data-t="lAccroche">La première phrase (facultatif)</label>
-    <input type="text" id="accroche" maxlength="70">
-  </div>
-  <div id="opt-detail" class="hidden">
-    <label for="accrocheDetail" data-t="lAccrocheD">La première phrase</label>
-    <input type="text" id="accrocheDetail" maxlength="70">
-    <label for="conseil" data-t="lConseil">Ton conseil, sur ce moment</label>
-    <textarea id="conseil" maxlength="140" placeholder="Garde l'épaule basse : le tour part du bassin, pas des bras."></textarea>
-    <label data-t="lCible">Touche le geste à entourer (sur ta première vidéo, au moment choisi)</label>
-    <div id="cible"><video muted playsinline preload="auto"></video><span id="anneau"></span></div>
-  </div>
-
-  <label for="langue" data-t="lLangue">Langue du post</label>
-  <select id="langue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option></select>
-  <label for="lien" data-t="lLien">Ton lien pour recevoir les vidéos (facultatif)</label>
-  <input type="text" id="lien" maxlength="120" placeholder="eoki.app/cv/…" autocapitalize="off" autocorrect="off">
   <p class="erreur" id="erreur"></p>
+
+  <section id="reglages" class="hidden">
+    <h2 data-t="hMoments">Les moments</h2>
+    <p class="aide" data-t="aMoments">Un moment, c'est quand tu parles ou que tu dessines. Touche ▶ pour le revoir, décoche ceux que tu ne veux pas dans le Reel.</p>
+    <label class="inter"><span><span data-t="iBlancs">Couper les blancs</span><small data-t="iBlancsA">Les silences entre tes phrases partent ; le rythme de tes phrases reste.</small></span>
+      <span class="bascule"><input type="checkbox" id="couper" checked><i></i></span></label>
+    <div id="moments"></div>
+    <p id="total"></p>
+    <div class="ligne-boutons"><button class="primary" id="b-voir" data-t="voir">Voir le montage</button></div>
+
+    <h2 data-t="hSon">Le son</h2>
+    <label class="inter"><span><span data-t="iVoix">Nettoyer ma voix</span><small data-t="iVoixA">Retire le grave qui gronde, rend ta voix plus claire et son volume régulier.</small></span>
+      <span class="bascule"><input type="checkbox" id="nettoyer" checked><i></i></span></label>
+
+    <h2 data-t="hTitre">Le titre (facultatif)</h2>
+    <p class="aide" data-t="aTitre">Écrit par toi, il s'affiche sur les premières secondes, avec ton nom.</p>
+    <input type="text" id="titre" maxlength="70">
+
+    <details id="toi">
+      <summary><span data-t="hToi">Toi</span><small id="toi-resume"></small></summary>
+      <p class="aide" data-t="aToi">Pour ton nom en début de Reel, ta carte de fin (« Envoie-moi ta vidéo ») et la légende. Gardé sur cet appareil.</p>
+      <div class="duo">
+        <div><label for="nom" data-t="lNom">Ton nom (ou nom de scène)</label><input type="text" id="nom" maxlength="40" autocomplete="name"></div>
+        <div><label for="insta" data-t="lInsta">Ton Instagram</label><input type="text" id="insta" maxlength="40" placeholder="@tonnom" autocapitalize="off" autocorrect="off"></div>
+        <div><label for="discipline" data-t="lDiscipline">Ce que tu enseignes</label><input type="text" id="discipline" maxlength="30" list="disciplines" placeholder="Salsa"></div>
+        <div><label for="ville" data-t="lVille">Ta ville</label><input type="text" id="ville" maxlength="30" placeholder="Paris"></div>
+      </div>
+      <datalist id="disciplines"><option>Salsa</option><option>Bachata</option><option>Kizomba</option><option>Zouk</option><option>Hip-hop</option><option>Afro</option><option>Dancehall</option><option>Heels</option><option>Breaking</option><option>Contemporain</option><option>Jazz</option><option>Classique</option><option>Skate</option><option>Surf</option></datalist>
+      <label data-t="lPhoto">Ta photo, pour la fin (facultatif)</label>
+      <div id="photo-ligne"><span id="photo-apercu"></span><button id="b-photo" data-t="bPhoto">Choisir une photo</button><button id="b-photo-x" class="plain hidden" data-t="retirer">Retirer</button></div>
+      <input type="file" id="f-photo" accept="image/*" class="hidden">
+      <label data-t="lCouleur">Ta couleur</label>
+      <div id="couleurs"></div>
+      <label for="langue" data-t="lLangue">Langue du post</label>
+      <select id="langue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option></select>
+      <label for="lien" data-t="lLien">Ton lien pour recevoir les vidéos (facultatif)</label>
+      <input type="text" id="lien" maxlength="120" placeholder="eoki.app/cv/…" autocapitalize="off" autocorrect="off">
+    </details>
+  </section>
 </main>
 
-<div id="action"><button class="primary" id="fabriquer" data-t="fabriquer">Fabriquer</button></div>
+<div id="action" class="hidden"><button class="primary" id="fabriquer" data-t="fabriquer">Fabriquer le Reel</button></div>
 
 <section id="resultat" class="hidden">
   <div class="carte">
     <h1 id="r-titre" data-t="enCours">Fabrication…</h1>
     <div id="progres"><i></i></div>
-    <video id="apercu" class="hidden" controls playsinline loop></video>
-    <div id="images" class="hidden"></div>
+    <video id="apercu" class="hidden" controls playsinline></video>
     <div id="r-actions" class="hidden" style="display:flex;flex-direction:column;gap:12px">
       <button class="gros primary" id="partager" data-t="partager">Partager</button>
       <button class="gros" id="telecharger" data-t="telecharger">Télécharger</button>
-      <p class="petit" data-t="aMusique">Dans Instagram, ajoute ta musique avant de publier : la vidéo est muette exprès, Instagram gère les droits.</p>
+      <p class="petit" data-t="aMusique">Ta voix est dans la vidéo. Si tu ajoutes une musique dans Instagram, baisse-la pour qu'on t'entende.</p>
+      <p class="petit" id="note-son"></p>
       <label data-t="lLegende">La légende</label>
       <div class="copie"><textarea id="legende"></textarea><button data-copie="legende" data-t="copier">Copier</button></div>
       <label data-t="lBio">La ligne de ta bio</label>
@@ -200,103 +220,107 @@
 
 <script type="module">
 import * as mb from '../commun/vendor/mediabunny.min.mjs';
-import { POLICE, POLICE_TITRE, FIN, chargerPolices, chargerMarque, couvrir, peindreCouvert, lignes, tailleQuiTient, sortie,
+import { POLICE, POLICE_TITRE, chargerPolices, chargerMarque, peindreCouvert, lignes, tailleQuiTient, sortie,
   peindreCarteFin, telecharger } from '../commun/eoki-tools.js';
+import { reprendre } from '../commun/passage.js';
+import { enveloppe, parole, passages, moments, plages, actifDepuisJournal, nettoyerVoix } from '../commun/son.js';
 
 const $ = id => document.getElementById(id);
 
 /* ───────────── Langue de la page : français, sinon anglais ───────────── */
 const FR = (navigator.language || 'fr').toLowerCase().startsWith('fr');
 const T = FR ? {} : {
-  titre: 'Your post, ready to publish', intro: 'Say who you are and add a few videos of yourself: the page edits a Reel or a carousel in your name, with the caption. All you add is your music, in Instagram.',
-  hToi: 'You', lNom: 'Your name (or stage name)', lInsta: 'Your Instagram', lDiscipline: 'What you teach', lVille: 'Your city',
+  titre: 'Your analysis, edited into a Reel',
+  intro: 'Start from your raw analysis, the one you recorded in POV analysis. The page cuts the silences, you keep the moments you want, your voice is cleaned up and your end card is added. What you say and what you draw stay as they are.',
+  hAnalyse: 'Your analysis', choisir: 'Choose my analysis', pasEncore: 'No analysis yet?', lienPov: 'Record one in POV analysis',
+  pasEncore2: ', then tap "Turn it into a Reel" at the end.', autre: 'Choose another analysis',
+  hMoments: 'Moments', aMoments: 'A moment is when you speak or draw. Tap ▶ to watch it again, untick the ones you do not want in the Reel.',
+  iBlancs: 'Cut the silences', iBlancsA: 'The pauses between your sentences go; the rhythm of your sentences stays.', voir: 'Watch the edit',
+  hSon: 'Sound', iVoix: 'Clean up my voice', iVoixA: 'Removes the low rumble, makes your voice clearer and its volume even.',
+  hTitre: 'Title (optional)', aTitre: 'Written by you, it shows over the first seconds, with your name.',
+  hToi: 'You', aToi: 'For your name at the start, your end card ("Send me your video") and the caption. Kept on this device.',
+  lNom: 'Your name (or stage name)', lInsta: 'Your Instagram', lDiscipline: 'What you teach', lVille: 'Your city',
   lPhoto: 'Your photo, for the end (optional)', bPhoto: 'Choose a photo', retirer: 'Remove', lCouleur: 'Your colour',
-  hDistingue: 'What sets you apart', aDistingue: 'One short line each: they show one after another over your videos.',
-  hVideos: 'Your videos', aVideos: '2 to 6 videos of yourself. Under each one, pick the moment to show. Nothing is uploaded: everything stays on your device.',
-  ajouter: 'Add videos', hFormat: 'Format', fP: 'Intro', fPd: '12 s Reel: your videos, your name, what sets you apart.',
-  fD: 'One detail', fDd: '12 s Reel: a freeze frame, a move circled, your tip.', fC: 'Carousel', fCd: '3 to 5 images: your intro, one per line.',
-  lAccroche: 'First sentence (optional)', lAccrocheD: 'First sentence', lConseil: 'Your tip, on that moment',
-  lCible: 'Tap the move to circle (on your first video, at the chosen moment)', lLangue: 'Post language',
-  lLien: 'Your link to receive videos (optional)', fabriquer: 'Make it', enCours: 'Making…', partager: 'Share', telecharger: 'Download',
-  aMusique: 'In Instagram, add your music before posting: the video is silent on purpose, Instagram handles the rights.',
+  lLangue: 'Post language', lLien: 'Your link to receive videos (optional)', fabriquer: 'Make the Reel', enCours: 'Making…',
+  partager: 'Share', telecharger: 'Download', aMusique: 'Your voice is in the video. If you add music in Instagram, keep it low so you can be heard.',
   lLegende: 'Caption', lBio: 'Your bio line', copier: 'Copy', modifier: 'Edit',
 };
 document.querySelectorAll('[data-t]').forEach(e => { if (T[e.dataset.t]) e.textContent = T[e.dataset.t]; });
+if (!FR) document.documentElement.lang = 'en';
 const M = {
+  lecture: FR ? 'Lecture de ton analyse…' : 'Reading your analysis…',
+  son: FR ? 'Écoute de ta voix…' : 'Listening to your voice…',
+  illisible: FR ? "Cette vidéo ne se lit pas ici. Essaie Chrome, ou Safari à jour (iPhone : iOS 17 ou plus)." : 'This video cannot be read here. Try Chrome, or an up-to-date Safari (iPhone: iOS 17 or later).',
+  depuisPov: FR ? 'Ton analyse vient d\'Analyse POV : les moments suivent ta voix et tes dessins.' : 'Your analysis comes from POV analysis: the moments follow your voice and drawings.',
+  depuisFichier: FR ? 'Les moments suivent le son de la vidéo. Si une musique couvre ta voix, décoche à la main ce qui ne va pas.' : 'The moments follow the sound of the video. If music covers your voice, untick what is wrong by hand.',
+  sansSon: FR ? 'Cette vidéo n\'a pas de son : elle est gardée en entier, en un seul moment.' : 'This video has no sound: it is kept whole, as one moment.',
+  moment: n => (FR ? 'Moment ' : 'Moment ') + n, dessin: FR ? 'dessin' : 'drawing',
+  total: (r, a) => FR ? `Ton Reel : <b>${r}</b>, sur ${a} d'analyse (carte de fin en plus).` : `Your Reel: <b>${r}</b>, out of ${a} of analysis (plus the end card).`,
+  long: FR ? ' Instagram n\'accepte pas un Reel de plus de 3 min : décoche des moments.' : ' Instagram does not accept Reels over 3 min: untick some moments.',
+  aucun: FR ? 'Garde au moins un moment.' : 'Keep at least one moment.',
+  nom: FR ? 'Écris ton nom (dans « Toi »).' : 'Enter your name (under "You").',
+  encodeur: FR ? 'Ce navigateur ne sait pas fabriquer la vidéo. Ouvre la page dans Chrome, ou dans Safari à jour (iPhone : iOS 17 ou plus).'
+    : 'This browser cannot make the video. Open the page in Chrome, or an up-to-date Safari (iPhone: iOS 17 or later).',
+  sansAac: FR ? 'Le son est en Opus : si Instagram refuse la vidéo, fabrique-la depuis Safari ou Chrome sur ordinateur.' : 'The sound is Opus: if Instagram refuses the video, make it from Safari, or Chrome on a computer.',
+  pct: (x, etape) => `${etape || (FR ? 'Fabrication' : 'Making')}… ${Math.round(x * 100)} %`,
+  etapeSon: FR ? 'Nettoyage de ta voix' : 'Cleaning your voice',
   pret: FR ? 'Ton Reel est prêt' : 'Your Reel is ready',
-  pretC: FR ? 'Ton carrousel est prêt' : 'Your carousel is ready',
-  pct: x => (FR ? 'Fabrication… ' : 'Making… ') + Math.round(x * 100) + ' %',
-  nom: FR ? 'Écris ton nom.' : 'Enter your name.',
-  videos: FR ? 'Ajoute au moins une vidéo de toi.' : 'Add at least one video of yourself.',
-  conseil: FR ? 'Écris ton conseil.' : 'Write your tip.',
-  encodeur: FR ? 'Ce navigateur ne sait pas fabriquer la vidéo. Ouvre la page dans Chrome, ou dans Safari à jour (iPhone : iOS 17 ou plus). Le carrousel, lui, marche partout.'
-    : 'This browser cannot make the video. Open the page in Chrome, or an up-to-date Safari (iPhone: iOS 17 or later). The carousel works everywhere.',
-  lecture: n => (FR ? `La vidéo ${n} ne se lit pas ici. Essaie-en une autre, ou exporte-la en « Plus compatible » (H.264).` : `Video ${n} cannot be read here. Try another one, or export it as "Most compatible" (H.264).`),
   copie: FR ? 'Copié' : 'Copied', copier: FR ? 'Copier' : 'Copy',
-  premier: FR ? '1re' : '1st', retirer: FR ? 'Retirer' : 'Remove',
 };
+const ICONE_PLAY = '<svg class="ico" viewBox="0 0 24 24"><path class="solid" d="M7 4.5v15l12.5-7.5z"/></svg>';
+const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x="6" y="4.5" width="4" height="15" rx="1"/><rect class="solid" x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
 
 /* ───────────── Les mots du post, dans la langue choisie (pas celle de la page) ───────────── */
 const P = {
-  fr: { prof: (d, v) => [d ? `Prof de ${d.toLowerCase()}` : 'Prof', v ? `à ${v}` : ''].filter(Boolean).join(' '),
-        detail: 'Un détail que je corrige tout le temps', ralenti: 'Au ralenti',
+  fr: { defaut: 'Je regarde une vidéo et je te dis ce que je corrige 👀', cours: 'cours',
         appel: 'Tu veux que je regarde ta vidéo ? Envoie-la-moi, je te fais un retour annoté. Lien en bio 📹',
-        appelD: "Envoie-moi ta vidéo, je te dis ce que je corrigerais chez toi. Lien en bio 📹",
-        bio: l => `📹 Envoie-moi ta vidéo, je te fais un retour annoté${l ? ' 👇\n' + l : ''}`, cours: 'cours' },
-  en: { prof: (d, v) => [d ? `${d} coach` : 'Coach', v ? `in ${v}` : ''].filter(Boolean).join(' '),
-        detail: 'One detail I correct all the time', ralenti: 'Slow motion',
+        bio: l => `📹 Envoie-moi ta vidéo, je te fais un retour annoté${l ? ' 👇\n' + l : ''}` },
+  en: { defaut: 'I watch a video and tell you what I would correct 👀', cours: 'class',
         appel: 'Want me to look at your video? Send it to me, I\'ll send you annotated feedback. Link in bio 📹',
-        appelD: 'Send me your video, I\'ll tell you what I would correct. Link in bio 📹',
-        bio: l => `📹 Send me your video, get annotated feedback${l ? ' 👇\n' + l : ''}`, cours: 'class' },
-  es: { prof: (d, v) => [d ? `Profe de ${d.toLowerCase()}` : 'Profe', v ? `en ${v}` : ''].filter(Boolean).join(' '),
-        detail: 'Un detalle que corrijo todo el tiempo', ralenti: 'A cámara lenta',
+        bio: l => `📹 Send me your video, get annotated feedback${l ? ' 👇\n' + l : ''}` },
+  es: { defaut: 'Miro un vídeo y te digo qué corregiría 👀', cours: 'clases',
         appel: '¿Quieres que mire tu vídeo? Envíamelo y te devuelvo un análisis anotado. Link en la bio 📹',
-        appelD: 'Envíame tu vídeo y te digo qué corregiría. Link en la bio 📹',
-        bio: l => `📹 Envíame tu vídeo, te devuelvo un análisis anotado${l ? ' 👇\n' + l : ''}`, cours: 'clases' },
-  it: { prof: (d, v) => [d ? `Insegnante di ${d.toLowerCase()}` : 'Insegnante', v ? `a ${v}` : ''].filter(Boolean).join(' '),
-        detail: 'Un dettaglio che correggo sempre', ralenti: 'Al rallentatore',
+        bio: l => `📹 Envíame tu vídeo, te devuelvo un análisis anotado${l ? ' 👇\n' + l : ''}` },
+  it: { defaut: 'Guardo un video e ti dico cosa correggerei 👀', cours: 'lezioni',
         appel: 'Vuoi che guardi il tuo video? Mandamelo, ti rispondo con un\'analisi annotata. Link in bio 📹',
-        appelD: 'Mandami il tuo video, ti dico cosa correggerei. Link in bio 📹',
-        bio: l => `📹 Mandami il tuo video, ricevi un'analisi annotata${l ? ' 👇\n' + l : ''}`, cours: 'lezioni' },
+        bio: l => `📹 Mandami il tuo video, ricevi un'analisi annotata${l ? ' 👇\n' + l : ''}` },
 };
 
-/* ───────────── L'état, gardé sur l'appareil (sauf les vidéos) ───────────── */
+/* ───────────── Ce qui est gardé sur l'appareil (la même clé que la v1 : le coach retrouve son nom) ───────────── */
 const COULEURS = ['#3D5CFF', '#F5B53D', '#FF453A', '#30D158', '#BF5AF2', '#FFFFFF'];
-const CHAMPS = ['nom', 'insta', 'discipline', 'ville', 'l1', 'l2', 'l3', 'accroche', 'accrocheDetail', 'conseil', 'langue', 'lien'];
-const S = { couleur: COULEURS[0], format: 'presentation', clips: [], photo: null, point: [0.5, 0.42] };
+const CHAMPS = ['nom', 'insta', 'discipline', 'ville', 'langue', 'lien', 'titre'];
 const CLE = 'eoki-montage';
+const S = { couleur: COULEURS[0], photo: null, src: null, moments: [], choisis: [], vignettes: [] };
 try {
   const g = JSON.parse(localStorage.getItem(CLE) || '{}');
-  CHAMPS.forEach(k => { if (g[k] != null) $(k).value = g[k]; });
-  if (g.couleur) S.couleur = g.couleur; if (g.format) S.format = g.format;
+  CHAMPS.forEach(k => { if (g[k] != null && k !== 'titre') $(k).value = g[k]; });
+  if (g.couleur) S.couleur = g.couleur;
 } catch (e) {}
-if (!$('langue').value || !P[$('langue').value]) $('langue').value = (navigator.language || 'fr').slice(0, 2) in P ? (navigator.language || 'fr').slice(0, 2) : 'en';
+const l2 = (navigator.language || 'fr').slice(0, 2);
+if (!$('langue').value || !P[$('langue').value]) $('langue').value = l2 in P ? l2 : 'en';
 function garder() {
-  const g = { couleur: S.couleur, format: S.format }; CHAMPS.forEach(k => (g[k] = $(k).value));
+  const g = { couleur: S.couleur }; CHAMPS.forEach(k => (g[k] = $(k).value));
   try { localStorage.setItem(CLE, JSON.stringify(g)); } catch (e) {}
+  majResume();
 }
-CHAMPS.forEach(k => $(k).addEventListener('input', () => { garder(); majAideTextes(); }));
-function majAideTextes() {
-  const p = P[$('langue').value] || P.fr;
-  $('accroche').placeholder = p.prof($('discipline').value.trim(), $('ville').value.trim());
-  $('accrocheDetail').placeholder = p.detail;
+CHAMPS.forEach(k => $(k).addEventListener('input', garder));
+function majResume() {
+  const n = $('nom').value.trim(), i = $('insta').value.trim().replace(/^@/, '');
+  $('toi-resume').textContent = [n, i && '@' + i].filter(Boolean).join(' · ');
 }
-majAideTextes();
-
-/* Couleurs */
+majResume();
+if (!$('nom').value.trim()) $('toi').open = true;
 function majCouleurs() {
   $('couleurs').innerHTML = '';
   for (const c of COULEURS) {
     const b = document.createElement('button'); b.className = 'couleur' + (c === S.couleur ? ' on' : '');
     b.innerHTML = `<i style="background:${c}"></i>`; b.setAttribute('aria-label', c);
-    b.onclick = () => { S.couleur = c; garder(); majCouleurs(); };
+    b.onclick = () => { S.couleur = c; garder(); majCouleurs(); dessinerFrise(); };
     $('couleurs').appendChild(b);
   }
   document.documentElement.style.setProperty('--acc', S.couleur === '#FFFFFF' ? '#3D5CFF' : S.couleur);
 }
 majCouleurs();
-
-/* Photo */
 $('b-photo').onclick = () => $('f-photo').click();
 $('f-photo').onchange = () => {
   const f = $('f-photo').files[0]; if (!f) return;
@@ -305,313 +329,296 @@ $('f-photo').onchange = () => {
 };
 $('b-photo-x').onclick = () => { S.photo = null; $('photo-apercu').style.backgroundImage = ''; $('b-photo-x').classList.add('hidden'); };
 
-/* Formats */
-function majFormat() {
-  document.querySelectorAll('.format').forEach(b => b.classList.toggle('on', b.dataset.f === S.format));
-  $('opt-detail').classList.toggle('hidden', S.format !== 'detail');
-  $('opt-accroche').classList.toggle('hidden', S.format === 'detail');
-  majCible();
-}
-document.querySelectorAll('.format').forEach(b => (b.onclick = () => { S.format = b.dataset.f; garder(); majFormat(); }));
+/* ───────────── L'analyse : reprise d'Analyse POV, ou choisie à la main ───────────── */
+const mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+$('b-choisir').onclick = $('b-autre').onclick = () => $('f-video').click();
+$('f-video').onchange = () => { const f = $('f-video').files[0]; $('f-video').value = ''; if (f) charger(f, null); };
 
-/* ───────────── Les vidéos ───────────── */
-const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-$('ajouter').onclick = () => $('f-videos').click();
-$('f-videos').onchange = () => {
-  for (const f of [...$('f-videos').files].slice(0, 6 - S.clips.length)) S.clips.push({ file: f, url: URL.createObjectURL(f), moment: null, duree: 0 });
-  $('f-videos').value = ''; majClips();
-};
-function majClips() {
-  const z = $('clips'); z.innerHTML = '';
-  S.clips.forEach((c, i) => {
-    const d = document.createElement('div'); d.className = 'clip';
-    d.innerHTML = `<div class="vignette"><video muted playsinline preload="auto"></video><span class="num">${i + 1}</span></div>
-      <input type="range" min="0" max="1" step="0.05" value="0"><div class="t"></div>
-      <div class="actions">${i ? `<button data-a="haut">${M.premier}</button>` : ''}<button data-a="x">${M.retirer}</button></div>`;
-    const v = d.querySelector('video'), r = d.querySelector('input'), t = d.querySelector('.t');
-    v.src = c.url + '#t=' + (c.moment || 0.1); // le fragment fait peindre l'image sur iPhone, sans lecture
-    v.addEventListener('loadedmetadata', () => {
-      c.duree = v.duration || 0; r.max = Math.max(0, c.duree - 0.1).toFixed(2);
-      if (c.moment == null) c.moment = Math.min(c.duree * 0.3, Math.max(0, c.duree - 2.5));
-      r.value = c.moment; v.currentTime = c.moment + 0.01; t.textContent = mmss(c.moment) + ' / ' + mmss(c.duree);
-      if (i === 0) majCible();
-    }, { once: true });
-    r.oninput = () => { c.moment = +r.value; v.currentTime = c.moment; t.textContent = mmss(c.moment) + ' / ' + mmss(c.duree); if (i === 0) majCible(); };
-    d.querySelectorAll('button').forEach(b => (b.onclick = () => {
-      if (b.dataset.a === 'x') { URL.revokeObjectURL(c.url); S.clips.splice(i, 1); }
-      else { S.clips.splice(i, 1); S.clips.unshift(c); }
-      majClips();
-    }));
+async function charger(fichier, journal) {
+  $('erreur').textContent = ''; $('etat').textContent = M.lecture;
+  arreterApercu();
+  if (S.input) { try { S.input.dispose?.(); } catch (e) {} }
+  if (S.url) URL.revokeObjectURL(S.url);
+  Object.assign(S, { fichier, journal, moments: [], choisis: [], vignettes: [], env: null, mono: null });
+  S.url = URL.createObjectURL(fichier);
+  $('lecteur').src = S.url; $('lecteur').load();
+  $('vide').classList.add('hidden'); $('plein').classList.remove('hidden');
+  try {
+    S.input = new mb.Input({ source: new mb.BlobSource(fichier), formats: mb.ALL_FORMATS });
+    S.vtrack = await S.input.getPrimaryVideoTrack();
+    if (!S.vtrack || !(await S.vtrack.canDecode())) throw new Error('video');
+    S.dw = await S.vtrack.getDisplayWidth(); S.dh = await S.vtrack.getDisplayHeight();
+    S.v0 = await S.vtrack.getFirstTimestamp();
+    S.duree = (await S.input.computeDuration()) - S.v0;
+    $('ecran').classList.toggle('paysage', S.dw > S.dh);
+    S.atrack = await S.input.getPrimaryAudioTrack();
+    if (S.atrack && !(await S.atrack.canDecode())) S.atrack = null;
+  } catch (e) {
+    console.error(e); $('erreur').textContent = M.illisible; $('etat').textContent = ''; return;
+  }
+  $('etat').textContent = M.son;
+  let actif = null;
+  if (S.atrack) {
+    await decoderSon();
+    S.env = enveloppe(S.mono, S.rate);
+    const j = journal && journal.voix && journal.voix.length > 20 && Math.max(...journal.voix) > 0.01 ? journal : null;
+    actif = j ? actifDepuisJournal(j, S.duree) : parole(S.env);
+    S.depuis = j ? 'pov' : 'fichier';
+  }
+  const ps = actif ? passages(actif, { duree: S.duree }) : [];
+  S.moments = ps.length ? moments(ps) : [{ debut: 0, fin: S.duree, morceaux: [[0, S.duree]] }];
+  // Les moments où il dessine (journal d'Analyse POV) sont marqués d'un crayon
+  if (journal && journal.dessin) S.moments.forEach(m => { m.dessin = journal.dessin.some((d, k) => d && k * journal.pas >= m.debut && k * journal.pas <= m.fin); });
+  S.choisis = S.moments.map(() => true);
+  $('etat').textContent = !S.atrack ? M.sansSon : S.depuis === 'pov' ? M.depuisPov : M.depuisFichier;
+  $('reglages').classList.remove('hidden'); $('action').classList.remove('hidden');
+  majMoments(); dessinerFrise(); vignettes();
+}
+
+/** Le son de l'analyse, en mono, à sa fréquence d'origine, calé sur le temps de la vidéo. */
+async function decoderSon() {
+  const sink = new mb.AudioBufferSink(S.atrack);
+  let x = null;
+  for await (const { buffer, timestamp } of sink.buffers()) {
+    if (!x) { S.rate = buffer.sampleRate; x = new Float32Array(Math.ceil((S.duree + 1) * S.rate)); }
+    const a = Math.round((timestamp - S.v0) * S.rate), n = buffer.length, k = 1 / buffer.numberOfChannels;
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const d = buffer.getChannelData(c);
+      for (let i = 0; i < n; i++) { const j = a + i; if (j >= 0 && j < x.length) x[j] += d[i] * k; }
+    }
+  }
+  S.mono = x || new Float32Array(1); S.rate ||= 48000;
+}
+
+/* Les vignettes : une image au milieu de chaque moment */
+async function vignettes() {
+  try {
+    const sink = new mb.CanvasSink(S.vtrack, { width: 96, height: Math.round(96 * S.dh / S.dw) || 128, fit: 'cover', poolSize: 0 });
+    const ts = S.moments.map(m => S.v0 + (m.debut + m.fin) / 2);
+    let i = 0;
+    for await (const w of sink.canvasesAtTimestamps(ts)) {
+      const c = document.querySelector(`.moment[data-i="${i}"] canvas`);
+      if (w && c) { c.width = w.canvas.width; c.height = w.canvas.height; c.getContext('2d').drawImage(w.canvas, 0, 0); }
+      i++;
+    }
+  } catch (e) { console.warn('vignettes', e); }
+}
+
+/* ───────────── Les moments ───────────── */
+const plagesChoisies = () => plages(S.moments, S.choisis, $('couper').checked);
+const dureeDe = ps => ps.reduce((s, [a, b]) => s + b - a, 0);
+function majMoments() {
+  const z = $('moments'); z.innerHTML = '';
+  S.moments.forEach((m, i) => {
+    const d = document.createElement('div'); d.className = 'moment' + (S.choisis[i] ? '' : ' coupe'); d.dataset.i = i;
+    const parle = m.morceaux.reduce((s, [a, b]) => s + b - a, 0);
+    d.innerHTML = `<canvas></canvas><div><b>${M.moment(i + 1)}</b><span>${mmss(m.debut)} → ${mmss(m.fin)} · ${Math.round(parle)} s${m.dessin ? ' · ✏️ ' + M.dessin : ''}</span></div>
+      <button class="rond" aria-label="▶">${ICONE_PLAY}</button><span class="bascule"><input type="checkbox" ${S.choisis[i] ? 'checked' : ''} aria-label="${M.moment(i + 1)}"><i></i></span>`;
+    d.querySelector('button').onclick = () => lireApercu($('couper').checked ? m.morceaux : [[m.debut, m.fin]], d.querySelector('button'));
+    d.querySelector('input').onchange = e => { S.choisis[i] = e.target.checked; d.classList.toggle('coupe', !e.target.checked); majTotal(); dessinerFrise(); };
     z.appendChild(d);
   });
-  $('ajouter').disabled = S.clips.length >= 6;
-  majCible();
+  majTotal();
 }
-/* Le geste à entourer : l'image de la 1re vidéo au moment choisi, en 9:16 comme le Reel (même cadrage, donc même point). */
-function majCible() {
-  const c = S.clips[0], v = $('cible').querySelector('video');
-  $('cible').classList.toggle('hidden', !c);
-  if (!c || S.format !== 'detail') return;
-  if (v.dataset.url !== c.url) { v.src = c.url; v.dataset.url = c.url; }
-  const aller = () => { v.currentTime = (c.moment || 0) + 0.01; };
-  if (v.readyState >= 1) aller(); else v.addEventListener('loadedmetadata', aller, { once: true });
-  $('anneau').style.left = S.point[0] * 100 + '%'; $('anneau').style.top = S.point[1] * 100 + '%';
+$('couper').onchange = () => { majTotal(); dessinerFrise(); };
+function majTotal() {
+  const r = dureeDe(plagesChoisies());
+  $('total').innerHTML = M.total(mmss(r), mmss(S.duree)) + (r > 180 ? M.long : '');
 }
-$('cible').onclick = e => {
-  const r = $('cible').getBoundingClientRect();
-  S.point = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; majCible();
-};
-majFormat();
 
-/* ───────────── Le moteur : chaque image peinte dans une toile, encodée en MP4 (WebCodecs) ───────────── */
-const W = 1080, H = 1920, FPS = 30, dt = 1 / FPS;
-
-async function ouvrir(c, n) {
-  if (c.sink) return c;
-  try {
-    c.input = new mb.Input({ source: new mb.BlobSource(c.file), formats: mb.ALL_FORMATS });
-    c.track = await c.input.getPrimaryVideoTrack();
-    if (!c.track || !(await c.track.canDecode())) throw new Error();
-    c.t0 = await c.track.getFirstTimestamp();
-    c.fin = await c.track.computeDuration();
-    const dw = await c.track.getDisplayWidth(), dh = await c.track.getDisplayHeight();
-    // Assez grand pour couvrir le Reel avec un peu de zoom, jamais plus grand que la vidéo.
-    const s = Math.min(1, Math.max(W / dw, H / dh) * 1.12);
-    c.sink = new mb.CanvasSink(c.track, { width: Math.round(dw * s / 2) * 2, poolSize: 3 });
-  } catch (e) { throw new Error(M.lecture(n)); }
-  return c;
+/* ───────────── L'aperçu : la vidéo d'origine, qui saute ce qui est coupé ───────────── */
+const lecteur = $('lecteur');
+let apercu = null; // { ps, i, bouton }
+function lireApercu(ps, bouton) {
+  if (apercu && apercu.bouton === bouton) { arreterApercu(); return; }
+  arreterApercu();
+  if (!ps.length) return;
+  apercu = { ps, i: 0, bouton };
+  if (bouton) bouton.innerHTML = ICONE_PAUSE;
+  lecteur.currentTime = ps[0][0]; lecteur.play().catch(() => {});
 }
-/** Le temps (secondes, depuis le début de la vidéo) borné à ce qui existe. */
-const borne = (c, t) => c.t0 + Math.min(Math.max(0, t), Math.max(0, c.fin - c.t0 - 0.05));
-const copie = w => { const k = document.createElement('canvas'); k.width = w.canvas.width; k.height = w.canvas.height; k.getContext('2d').drawImage(w.canvas, 0, 0); return { src: k, w: k.width, h: k.height }; };
+function arreterApercu() {
+  if (apercu && apercu.bouton) apercu.bouton.innerHTML = ICONE_PLAY;
+  apercu = null; lecteur.pause();
+}
+$('b-voir').onclick = () => lireApercu(plagesChoisies(), $('b-voir'));
+$('b-lire').onclick = () => { if (lecteur.paused) { arreterApercu(); lecteur.play().catch(() => {}); } else arreterApercu(); };
+const majLire = () => { $('b-lire').innerHTML = lecteur.paused ? ICONE_PLAY : ICONE_PAUSE; $('b-lire').style.opacity = lecteur.paused ? 1 : 0; };
+lecteur.onplay = lecteur.onpause = majLire; majLire();
+$('ecran').onclick = e => { if (e.target === lecteur && !lecteur.paused) arreterApercu(); };
+function boucle() {
+  if (apercu && !lecteur.paused) {
+    const p = apercu.ps[apercu.i];
+    if (lecteur.currentTime >= p[1] - 0.03 || lecteur.currentTime < p[0] - 0.5) {
+      apercu.i++;
+      if (apercu.i >= apercu.ps.length) arreterApercu(); else lecteur.currentTime = apercu.ps[apercu.i][0];
+    }
+  }
+  if (S.duree && !$('plein').classList.contains('hidden')) dessinerFrise();
+  requestAnimationFrame(boucle);
+}
+requestAnimationFrame(boucle);
 
-/** Les infos du coach, nettoyées. */
+/* La frise : toute l'analyse, le niveau du son, ce qui part dans le Reel (couleur du coach), la tête de lecture. */
+function dessinerFrise() {
+  const c = $('frise'), r = c.getBoundingClientRect(), k = devicePixelRatio || 1;
+  if (!S.duree || !r.width) return;
+  const W2 = Math.round(r.width * k), H2 = Math.round(r.height * k);
+  if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
+  const ctx = c.getContext('2d'), x = t => t / S.duree * W2, acc = S.couleur === '#FFFFFF' ? '#3D5CFF' : S.couleur;
+  ctx.clearRect(0, 0, W2, H2);
+  ctx.fillStyle = acc + '38';
+  for (const [a, b] of plagesChoisies()) ctx.fillRect(x(a), 0, Math.max(1, x(b) - x(a)), H2);
+  if (S.env) {
+    const lo = -60, n = S.env.length, garde = plagesChoisies();
+    for (let px = 0; px < W2; px += 2 * k) {
+      const i0 = Math.floor(px / W2 * n), i1 = Math.max(i0 + 1, Math.floor((px + 2 * k) / W2 * n));
+      let m = -120; for (let i = i0; i < i1 && i < n; i++) m = Math.max(m, S.env[i]);
+      const h = Math.max(2 * k, Math.min(1, (m - lo) / -lo) * (H2 - 12 * k)), t = px / W2 * S.duree;
+      ctx.fillStyle = garde.some(([a, b]) => t >= a && t <= b) ? acc : 'rgba(235,235,245,.28)';
+      ctx.fillRect(px, (H2 - h) / 2, 1.2 * k, h);
+    }
+  }
+  ctx.fillStyle = '#fff'; ctx.fillRect(x(lecteur.currentTime || 0) - k, 0, 2 * k, H2);
+}
+let glisseFrise = false;
+const versTemps = e => { const r = $('frise').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * S.duree; };
+$('frise').addEventListener('pointerdown', e => { glisseFrise = true; $('frise').setPointerCapture(e.pointerId); arreterApercu(); lecteur.currentTime = versTemps(e); });
+$('frise').addEventListener('pointermove', e => { if (glisseFrise) lecteur.currentTime = versTemps(e); });
+$('frise').addEventListener('pointerup', () => (glisseFrise = false));
+addEventListener('resize', dessinerFrise);
+
+/* ───────────── Le Reel ───────────── */
+const W = 1080, H = 1920, FPS = 30, dt = 1 / FPS, FIN_S = 3.2, TITRE_S = 3.4;
+
 function infos() {
   const v = k => $(k).value.trim();
-  const langue = P[v('langue')] ? v('langue') : 'fr', p = P[langue];
+  const langue = P[v('langue')] ? v('langue') : 'fr';
   return { nom: v('nom'), insta: v('insta').replace(/^@/, ''), discipline: v('discipline'), ville: v('ville'), lien: v('lien'),
-    lignes: [v('l1'), v('l2'), v('l3')].filter(Boolean), accroche: v('accroche') || p.prof(v('discipline'), v('ville')),
-    accrocheDetail: v('accrocheDetail') || p.detail, conseil: v('conseil'), langue, couleur: S.couleur, photo: S.photo };
+    titre: v('titre'), langue, couleur: S.couleur, photo: S.photo };
 }
-
-/* Textes peints */
-function ombre(ctx, on = true) { ctx.shadowColor = on ? 'rgba(0,0,0,.5)' : 'transparent'; ctx.shadowBlur = on ? 28 : 0; ctx.shadowOffsetY = on ? 4 : 0; }
-/** Un texte centré dont les mots entrent l'un après l'autre (t en secondes depuis son entrée). Renvoie le bas du bloc. */
-function motsQuiEntrent(ctx, s, cx, y, w, taille, t, n = 3, couleur = '#fff', poids = 700, police = POLICE_TITRE) {
-  ctx.font = `${poids} ${taille}px ${police}`;
-  const ls = lignes(ctx, s, w, n), h = taille * 1.12, esp = ctx.measureText(' ').width;
-  let k = 0;
-  ctx.save(); ombre(ctx); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = couleur;
-  ls.forEach((l, i) => {
-    const mots = l.split(' '); let x = cx - ctx.measureText(l).width / 2;
-    for (const m of mots) {
-      const a = sortie((t - k * 0.06) / 0.28);
-      ctx.globalAlpha = a; ctx.fillText(m, x, y + i * h + taille + (1 - a) * taille * 0.35);
-      x += ctx.measureText(m).width + esp; k++;
-    }
-  });
-  ctx.restore();
-  return y + ls.length * h;
-}
-function pilule(ctx, s, cx, y, taille, fond, a = 1, texte = '#fff') {
-  ctx.save(); ctx.font = `700 ${taille}px ${POLICE}`;
-  const w = ctx.measureText(s).width + taille * 1.4, h = taille * 2;
-  ctx.globalAlpha = a; ctx.fillStyle = fond; ctx.beginPath(); ctx.roundRect(cx - w / 2, y, w, h, h / 2); ctx.fill();
-  ctx.fillStyle = texte; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, cx, y + h / 2 + 1);
-  ctx.restore(); return y + h;
-}
+function ombre(ctx, on = true) { ctx.shadowColor = on ? 'rgba(0,0,0,.55)' : 'transparent'; ctx.shadowBlur = on ? 28 : 0; ctx.shadowOffsetY = on ? 4 : 0; }
 const encre = c => (c === '#FFFFFF' || c === '#F5B53D' || c === '#30D158' ? '#0B0B0C' : '#fff');
-function voiles(ctx, haut = 0.35, bas = 0.7) {
-  let g = ctx.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, `rgba(0,0,0,${haut})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 420);
-  g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${bas})`);
-  ctx.fillStyle = g; ctx.fillRect(0, H * 0.45, W, H * 0.55);
-}
-/** Le trait d'Eoki : un cercle tracé à la main autour du geste, dessiné jusqu'à `part` (0 à 1). */
-function cercle(ctx, x, y, r, part, couleur) {
-  if (part <= 0) return;
-  const n = 90, fin = Math.max(1, Math.round(n * Math.min(1, part)));
-  ctx.save(); ombre(ctx); ctx.strokeStyle = couleur === '#FFFFFF' ? '#fff' : couleur; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (let i = 0; i <= fin; i++) {
-    const a = -2.2 + (i / n) * (Math.PI * 2 + 0.55), rr = r * (1 + 0.05 * Math.sin(3 * a + 1) + 0.03 * (i / n));
-    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.9;
-    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+
+/** Le titre du coach (ses mots), puis son nom : ils entrent mot à mot et repartent après TITRE_S. */
+function peindreTitre(ctx, p, t) {
+  if (t > TITRE_S + 0.4) return;
+  const a = Math.min(sortie(t / 0.3), 1 - sortie((t - TITRE_S) / 0.4));
+  let y = 250;
+  ctx.save(); ctx.globalAlpha = Math.max(0, a);
+  if (p.titre) {
+    const taille = tailleQuiTient(ctx, p.titre, 880, 3, 92, 56);
+    ctx.font = `700 ${taille}px ${POLICE_TITRE}`;
+    const ls = lignes(ctx, p.titre, 880, 3), h = taille * 1.14, lw = Math.max(...ls.map(l => ctx.measureText(l).width));
+    ctx.fillStyle = 'rgba(11,11,12,.62)'; ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2 - 40, y - 30, lw + 80, ls.length * h + 60, 36); ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ombre(ctx);
+    const esp = ctx.measureText(' ').width; let k = 0;
+    ls.forEach((l, i) => {
+      let x = W / 2 - ctx.measureText(l).width / 2;
+      for (const m of l.split(' ')) {
+        const am = sortie((t - 0.1 - k * 0.06) / 0.28);
+        ctx.globalAlpha = Math.max(0, a) * am; ctx.fillText(m, x, y + i * h + taille * 0.92 + (1 - am) * taille * 0.3);
+        x += ctx.measureText(m).width + esp; k++;
+      }
+    });
+    y += ls.length * h + 70;
   }
-  ctx.stroke(); ctx.restore();
+  const nom = [p.nom, p.insta && '@' + p.insta].filter(Boolean).join('  ·  ');
+  if (nom) {
+    const ap = sortie((t - 0.35) / 0.35) * Math.max(0, a);
+    ctx.globalAlpha = ap; ombre(ctx, false); ctx.font = `700 40px ${POLICE}`;
+    const w = ctx.measureText(nom).width + 64, h = 84;
+    ctx.fillStyle = p.couleur; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, y, w, h, h / 2); ctx.fill();
+    ctx.fillStyle = encre(p.couleur); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(nom, W / 2, y + h / 2 + 2);
+  }
+  ctx.restore();
 }
 
-/* ───────────── Les plans de chaque format ───────────── */
-/** Un passage par vidéo ; s'il en faut plus que de vidéos, on reprend les mêmes plus loin. */
-function passages(n) {
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const c = S.clips[i % S.clips.length], tour = Math.floor(i / S.clips.length);
-    // Le passage reste dans la vidéo : au-delà de la fin, on repart du début (sinon l'image resterait figée).
-    const max = Math.max(0, (c.duree || 0) - 2);
-    let debut = Math.min(c.moment || 0, max) + tour * 2.2;
-    if (debut > max) debut = max ? debut % max : 0;
-    out.push({ c, debut });
-  }
-  return out;
+/** Une image de l'analyse dans le Reel : plein cadre si elle est verticale, sinon au centre sur un fond flouté d'elle-même. */
+const flou = document.createElement('canvas'); flou.width = 54; flou.height = 96;
+function peindreImage(ctx, img, zoom) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (!img) return;
+  const r = img.w / img.h;
+  if (Math.abs(r - W / H) < 0.04) { peindreCouvert(ctx, img.src, img.w, img.h, 0, 0, W, H, zoom); return; }
+  const f = flou.getContext('2d'); peindreCouvert(f, img.src, img.w, img.h, 0, 0, flou.width, flou.height);
+  ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = 0.55; ctx.drawImage(flou, 0, 0, W, H); ctx.restore();
+  const s = Math.min(W / img.w, H / img.h) * zoom, w = img.w * s, h = img.h * s;
+  ctx.drawImage(img.src, (W - w) / 2, (H - h) / 2, w, h);
 }
-function plansPresentation(p) {
-  const textes = [{ genre: 'accroche' }, { genre: 'nom' }, ...p.lignes.map(l => ({ genre: 'ligne', l }))];
-  if (textes.length < 4) textes.push({ genre: 'action' });
-  const ps = passages(textes.length);
-  const plans = textes.map((x, i) => ({ ...ps[i], duree: i === 0 ? 2.4 : 1.8, coupe: i > 0, dessus: (ctx, t) => {
-    if (p.insta && x.genre !== 'accroche') { ctx.save(); ombre(ctx); ctx.globalAlpha = 0.85; ctx.fillStyle = '#fff'; ctx.font = `600 38px ${POLICE}`; ctx.textAlign = 'center'; ctx.fillText('@' + p.insta, W / 2, 292); ctx.restore(); }
-    if (x.genre === 'accroche') {
-      const ctxT = tailleQuiTient(ctx, p.accroche, 900, 3, 124, 68);
-      motsQuiEntrent(ctx, p.accroche, W / 2, 560, 900, ctxT, t - 0.15);
-    } else if (x.genre === 'nom') {
-      const a = sortie(t / 0.35), tn = tailleQuiTient(ctx, p.nom, 920, 2, 130, 72);
-      const bas = motsQuiEntrent(ctx, p.nom, W / 2, 1150 + (1 - a) * 40, 920, tn, t, 2);
-      const sous = [p.discipline, p.ville].filter(Boolean).join(' · ');
-      if (sous) pilule(ctx, sous, W / 2, bas + 34, 40, p.couleur, sortie((t - 0.25) / 0.3), encre(p.couleur));
-    } else if (x.genre === 'ligne') {
-      const tl = tailleQuiTient(ctx, x.l, 900, 2, 92, 60);
-      ctx.font = `700 ${tl}px ${POLICE_TITRE}`;
-      const ls = lignes(ctx, x.l, 900, 2), lw = Math.max(...ls.map(l => ctx.measureText(l).width));
-      const y0 = 1240, bas = y0 + ls.length * tl * 1.12 + 22, part = sortie((t - 0.2) / 0.4);
-      // Le surligneur à la couleur du coach, sous la phrase, de gauche à droite.
-      ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = p.couleur; ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2 - 10, bas - 8, (lw + 20) * part, 18, 9); ctx.fill(); ctx.restore();
-      motsQuiEntrent(ctx, x.l, W / 2, y0, 900, tl, t, 2);
+
+/** Le son du Reel : les plages bout à bout (fondu de 8 ms à chaque coupe, pas de clic), nettoyé si demandé, puis la fin muette. */
+async function sonDuReel(ps, nettoyer, progres) {
+  const rate = S.rate, f = Math.round(0.008 * rate);
+  const longueurs = ps.map(([a, b]) => Math.round(Math.round((b - a) * FPS) / FPS * rate));
+  const out = new Float32Array(longueurs.reduce((s, n) => s + n, 0));
+  let o = 0;
+  ps.forEach(([a], k) => {
+    const d = Math.round(a * rate), n = longueurs[k];
+    for (let i = 0; i < n; i++) {
+      const g = Math.min(1, i / f, (n - 1 - i) / f);
+      out[o + i] = (S.mono[d + i] || 0) * g;
     }
-  } }));
-  return plans;
-}
-function plansDetail(p) {
-  const c = S.clips[0], m = c.moment || 0, [px, py] = S.point;
-  const titre = (ctx, t) => { const tt = tailleQuiTient(ctx, p.accrocheDetail, 900, 3, 96, 60); motsQuiEntrent(ctx, p.accrocheDetail, W / 2, 330, 900, tt, t); };
-  const carte = (ctx, t) => {
-    const a = sortie(t / 0.4); if (a <= 0) return;
-    ctx.save(); ctx.font = `600 54px ${POLICE}`;
-    const ls = lignes(ctx, p.conseil, 860, 4), h = 54 * 1.25, hh = ls.length * h + 150, y = 1560 - hh + (1 - a) * 50;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,16,18,.82)'; ctx.beginPath(); ctx.roundRect(70, y, W - 140, hh, 40); ctx.fill();
-    ctx.fillStyle = p.couleur === '#FFFFFF' ? '#fff' : p.couleur; ctx.font = `700 34px ${POLICE}`; ctx.textAlign = 'left';
-    ctx.fillText(p.nom, 120, y + 72);
-    ctx.fillStyle = '#fff'; ctx.font = `600 54px ${POLICE}`;
-    ls.forEach((l, i) => ctx.fillText(l, 120, y + 72 + 30 + (i + 1) * h));
-    ctx.restore();
-  };
-  const avant = Math.min(2, m);
-  return [
-    { c, debut: m - avant, duree: Math.max(1.2, avant), dessus: (ctx, t) => titre(ctx, t) },
-    { c, gel: m, duree: 4, dessus: (ctx, t) => {
-      ctx.fillStyle = `rgba(0,0,0,${0.22 * sortie(t / 0.3)})`; ctx.fillRect(0, 0, W, H);
-      titre(ctx, 9); cercle(ctx, px * W, py * H, 150, (t - 0.25) / 0.6, p.couleur); carte(ctx, t - 0.8);
-    } },
-    { c, debut: m - 0.8, vitesse: 0.5, duree: 3.2, coupe: true, dessus: (ctx, t) => {
-      pilule(ctx, P[p.langue].ralenti, W / 2, 300, 38, 'rgba(0,0,0,.55)', 1); carte(ctx, 9);
-    } },
-  ];
+    o += n;
+  });
+  progres(0.1);
+  const voix = nettoyer ? await nettoyerVoix(out, rate) : out;
+  const fin = new Float32Array(voix.length + Math.round(FIN_S * rate)); fin.set(voix);
+  return fin;
 }
 
-async function fabriquerVideo(plans, p, progres) {
+async function fabriquerReel(p, ps, progres) {
   if (typeof VideoEncoder === 'undefined' || !(await mb.canEncodeVideo('avc', { width: W, height: H, bitrate: 8_000_000 }).catch(() => false))) throw new Error(M.encodeur);
-  for (const [i, c] of S.clips.entries()) await ouvrir(c, i + 1);
   await chargerPolices(); await chargerMarque();
+  const nettoyer = $('nettoyer').checked;
+  // Le son d'abord (le nettoyage a besoin de tout le Reel pour régler le volume)
+  let son = null, codecSon = null;
+  if (S.atrack && S.mono) {
+    codecSon = await mb.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 1, sampleRate: S.rate, bitrate: 160_000 }).catch(() => null);
+    if (codecSon) son = await sonDuReel(ps, nettoyer, x => progres(x * 0.15, nettoyer ? M.etapeSon : ''));
+  }
   const toile = document.createElement('canvas'); toile.width = W; toile.height = H;
   const ctx = toile.getContext('2d');
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
   const source = new mb.CanvasSource(toile, { codec: 'avc', bitrate: 8_000_000 });
   output.addVideoTrack(source, { frameRate: FPS });
+  let sourceSon = null;
+  if (son) { sourceSon = new mb.AudioBufferSource({ codec: codecSon, bitrate: 160_000 }); output.addAudioTrack(sourceSon); }
   await output.start();
-  const FIN_S = 3.2;
-  const total = plans.reduce((s, x) => s + Math.round(x.duree * FPS), 0) + Math.round(FIN_S * FPS);
-  let n = 0, der = null;
-  const image = async () => { await source.add(n * dt, dt); n++; progres(Math.min(0.99, n / total)); };
-  const peindre = (img, x, t) => {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    // Le zoom : un petit coup à chaque coupe, puis une lente avancée.
-    const z = x.gel != null ? 1 : 1 + (x.coupe ? 0.07 * (1 - sortie(t / 0.35)) : 0) + 0.035 * (t / x.duree);
-    if (img) peindreCouvert(ctx, img.src, img.w, img.h, 0, 0, W, H, z);
-    voiles(ctx);
-    x.dessus(ctx, t);
-    if (x.coupe && t < 0.1) { ctx.fillStyle = `rgba(255,255,255,${0.28 * (1 - t / 0.1)})`; ctx.fillRect(0, 0, W, H); }
-  };
-  for (const x of plans) {
-    const k = Math.round(x.duree * FPS);
-    if (x.gel != null) {
-      const w = await x.c.sink.getCanvas(borne(x.c, x.gel));
-      if (w) der = copie(w);
-      for (let i = 0; i < k; i++) { peindre(der, x, i * dt); await image(); }
-    } else {
-      const v = x.vitesse || 1, ts = Array.from({ length: k }, (_, i) => borne(x.c, x.debut + i * dt * v));
-      let i = 0;
-      for await (const w of x.c.sink.canvasesAtTimestamps(ts)) {
-        if (w) der = { src: w.canvas, w: w.canvas.width, h: w.canvas.height };
-        peindre(der, x, i * dt); i++; await image();
-      }
+  // Le son part par tranches d'une seconde, au rythme des images (les deux pistes avancent ensemble)
+  let envoye = 0;
+  const envoyerSon = async jusqua => {
+    if (!sourceSon) return;
+    const fin = Math.min(son.length, Math.round(jusqua * S.rate));
+    while (envoye < fin) {
+      const n = Math.min(S.rate, fin - envoye), b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: S.rate });
+      b.copyToChannel(son.subarray(envoye, envoye + n), 0); await sourceSon.add(b); envoye += n;
     }
-    if (der) der = { ...der, src: (() => { const k2 = document.createElement('canvas'); k2.width = der.w; k2.height = der.h; k2.getContext('2d').drawImage(der.src, 0, 0); return k2; })() };
+  };
+  const s = Math.min(1, Math.max(W / S.dw, H / S.dh) * 1.06);
+  const sink = new mb.CanvasSink(S.vtrack, { width: Math.round(S.dw * s / 2) * 2, height: Math.round(S.dh * s / 2) * 2, fit: 'fill', poolSize: 2 });
+  const total = ps.reduce((t, [a, b]) => t + Math.round((b - a) * FPS), 0) + Math.round(FIN_S * FPS);
+  let n = 0, der = null;
+  const image = async () => { await source.add(n * dt, dt); n++; progres(0.15 + 0.84 * n / total); if (n % FPS === 0) await envoyerSon(n * dt + 1); };
+  const fin = Math.max(0, S.duree - 0.05);
+  for (const [k, [a, b]] of ps.entries()) {
+    // À chaque coupe dans la parole, un léger resserrement du cadre, une fois sur deux : la coupe ne saute pas aux yeux
+    const zoom = $('couper').checked && k % 2 ? 1.035 : 1;
+    const nk = Math.round((b - a) * FPS), ts = Array.from({ length: nk }, (_, i) => S.v0 + Math.min(fin, a + i * dt));
+    for await (const w of sink.canvasesAtTimestamps(ts)) {
+      if (w) der = { src: w.canvas, w: w.canvas.width, h: w.canvas.height };
+      peindreImage(ctx, der, zoom);
+      peindreTitre(ctx, p, n * dt);
+      await image();
+    }
+    if (der) { const c = document.createElement('canvas'); c.width = der.w; c.height = der.h; c.getContext('2d').drawImage(der.src, 0, 0); der = { ...der, src: c }; }
   }
   // La carte de fin, commune à tous les outils.
   for (let i = 0; i < Math.round(FIN_S * FPS); i++) { await peindreCarteFin(ctx, W, H, p, i * dt, der); await image(); }
+  await envoyerSon(1e9);
   await output.finalize();
   progres(1);
-  return new Blob([output.target.buffer], { type: 'video/mp4' });
-}
-
-/* Carrousel : des images 1080 × 1350 (4:5, le format portrait d'Instagram). */
-async function fabriquerCarrousel(p, progres) {
-  const CW = 1080, CH = 1350, out = [];
-  await chargerPolices(); await chargerMarque();
-  const images = [];
-  for (const [i, c] of S.clips.entries()) {
-    // Une image fixe : la vidéo du navigateur suffit, pas besoin de WebCodecs (le carrousel marche partout).
-    images.push(await imageDe(c).catch(() => { throw new Error(M.lecture(i + 1)); }));
-  }
-  const toile = document.createElement('canvas'); toile.width = CW; toile.height = CH; const ctx = toile.getContext('2d');
-  const fond = i => images[i % images.length];
-  const base = img => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, CH); peindreCouvert(ctx, img, img.width, img.height, 0, 0, CW, CH);
-    const g = ctx.createLinearGradient(0, CH * 0.35, 0, CH); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.78)'); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); };
-  const fichier = async (n) => new File([await new Promise(ok => toile.toBlob(ok, 'image/jpeg', 0.92))], `eoki-carrousel-${n}.jpg`, { type: 'image/jpeg' });
-  // 1. La couverture : l'accroche, le nom, une flèche.
-  base(fond(0));
-  const ta = tailleQuiTient(ctx, p.accroche, 920, 3, 112, 64);
-  ctx.font = `700 ${ta}px ${POLICE_TITRE}`;
-  const nl = lignes(ctx, p.accroche, 920, 3).length;
-  let y = CH - 150 - nl * ta * 1.12 - 90;
-  y = motsQuiEntrent(ctx, p.accroche, CW / 2, y, 920, ta, 9);
-  pilule(ctx, p.nom + (p.insta ? '  ·  @' + p.insta : ''), CW / 2, y + 30, 36, p.couleur, 1, encre(p.couleur));
-  ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = `700 64px ${POLICE}`; ctx.textAlign = 'right'; ombre(ctx); ctx.fillText('→', CW - 50, 110); ctx.restore();
-  out.push(await fichier(1)); progres(0.3);
-  // 2. Une image par ligne (au moins deux images avant la fin).
-  const ls = p.lignes.length ? p.lignes : [''];
-  for (const [i, l] of ls.entries()) {
-    base(fond(i + 1));
-    if (l) {
-      ctx.save(); ctx.fillStyle = p.couleur === '#FFFFFF' ? '#fff' : p.couleur; ctx.font = `700 150px ${POLICE_TITRE}`; ombre(ctx);
-      ctx.fillText(String(i + 1).padStart(2, '0'), 70, 210); ctx.restore();
-      const tl = tailleQuiTient(ctx, l, 920, 3, 96, 60);
-      ctx.font = `700 ${tl}px ${POLICE_TITRE}`;
-      const n2 = lignes(ctx, l, 920, 3).length;
-      motsQuiEntrent(ctx, l, CW / 2, CH - 130 - n2 * tl * 1.12, 920, tl, 9);
-    }
-    out.push(await fichier(i + 2)); progres(0.3 + 0.5 * (i + 1) / ls.length);
-  }
-  // 3. La carte de fin, commune à tous les outils.
-  const f = fond(ls.length + 1);
-  await peindreCarteFin(ctx, CW, CH, p, 99, { src: f, w: f.width, h: f.height });
-  out.push(await fichier(out.length + 1)); progres(1);
-  return out;
-}
-/** L'image d'une vidéo au moment choisi, dans une toile (par l'élément vidéo du navigateur). */
-function imageDe(c) {
-  return new Promise((ok, ko) => {
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-    const fin = setTimeout(() => ko(new Error('délai')), 12000);
-    v.addEventListener('loadeddata', () => { v.currentTime = Math.min(c.moment || 0, Math.max(0, (v.duration || 1) - 0.1)) + 0.01; }, { once: true });
-    v.addEventListener('seeked', () => {
-      clearTimeout(fin);
-      const k = document.createElement('canvas'); k.width = v.videoWidth; k.height = v.videoHeight;
-      k.getContext('2d').drawImage(v, 0, 0); ok(k);
-    }, { once: true });
-    v.addEventListener('error', () => { clearTimeout(fin); ko(new Error('lecture')); }, { once: true });
-    v.src = c.url; v.load();
-  });
+  return { blob: new Blob([output.target.buffer], { type: 'video/mp4' }), codecSon };
 }
 
 /* ───────────── Légende et bio ───────────── */
@@ -619,57 +626,52 @@ const mot = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9
 function legende(p) {
   const L = P[p.langue], d = mot(p.discipline), v = mot(p.ville);
   const tags = [d && '#' + d, d && v && '#' + d + v, d && '#' + mot(L.cours) + d, p.ville && '#' + v].filter(Boolean);
-  const corps = S.format === 'detail' ? [p.accrocheDetail + ' 👀', '', p.conseil, '', L.appelD]
-    : [p.accroche, '', ...p.lignes.map(l => '• ' + l), ...(p.lignes.length ? [''] : []), L.appel];
-  return [...corps, '', tags.join(' ')].join('\n').trim();
+  return [p.titre || L.defaut, '', L.appel, '', tags.join(' ')].join('\n').trim();
 }
 
 /* ───────────── Fabriquer ───────────── */
-let sortieFichiers = [];
+let sortieFichier = null;
 $('fabriquer').onclick = async () => {
-  const p = infos(); $('erreur').textContent = '';
-  if (!p.nom) { $('erreur').textContent = M.nom; $('nom').focus(); return; }
-  if (!S.clips.length) { $('erreur').textContent = M.videos; return; }
-  if (S.format === 'detail' && !p.conseil) { $('erreur').textContent = M.conseil; $('conseil').focus(); return; }
-  garder();
+  const p = infos(), ps = plagesChoisies(); $('erreur').textContent = '';
+  if (!ps.length) { $('erreur').textContent = M.aucun; return; }
+  if (!p.nom) { $('toi').open = true; $('erreur').textContent = M.nom; $('nom').focus(); return; }
+  garder(); arreterApercu();
   $('resultat').classList.remove('hidden'); document.body.style.overflow = 'hidden';
-  ['apercu', 'images', 'r-actions'].forEach(id => $(id).classList.add('hidden'));
+  ['apercu', 'r-actions'].forEach(id => $(id).classList.add('hidden'));
   $('progres').classList.remove('hidden'); $('r-erreur').textContent = ''; $('r-titre').textContent = M.pct(0);
-  const progres = x => { $('progres').firstElementChild.style.width = x * 100 + '%'; $('r-titre').textContent = M.pct(x); };
+  const progres = (x, etape) => { $('progres').firstElementChild.style.width = x * 100 + '%'; $('r-titre').textContent = M.pct(x, etape); };
   $('fabriquer').disabled = true;
   try {
+    const { blob, codecSon } = await fabriquerReel(p, ps, progres);
     const n = new Date(), jour = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-    if (S.format === 'carrousel') {
-      sortieFichiers = await fabriquerCarrousel(p, progres);
-      $('images').innerHTML = ''; sortieFichiers.forEach(f => { const i = new Image(); i.src = URL.createObjectURL(f); $('images').appendChild(i); });
-      $('images').classList.remove('hidden'); $('r-titre').textContent = M.pretC;
-    } else {
-      const plans = S.format === 'detail' ? plansDetail(p) : plansPresentation(p);
-      const blob = await fabriquerVideo(plans, p, progres);
-      sortieFichiers = [new File([blob], `eoki-${S.format}-${jour}.mp4`, { type: 'video/mp4' })];
-      $('apercu').src = URL.createObjectURL(blob); $('apercu').classList.remove('hidden'); $('apercu').play().catch(() => {});
-      $('r-titre').textContent = M.pret;
-    }
+    sortieFichier = new File([blob], `eoki-reel-${jour}.mp4`, { type: 'video/mp4' });
+    $('apercu').src = URL.createObjectURL(blob); $('apercu').classList.remove('hidden'); $('apercu').play().catch(() => {});
+    $('r-titre').textContent = M.pret;
+    $('note-son').textContent = codecSon === 'opus' ? M.sansAac : '';
     $('legende').value = legende(p);
     $('bio').value = P[p.langue].bio(p.lien);
     $('progres').classList.add('hidden'); $('r-actions').classList.remove('hidden');
-    const ok = navigator.canShare && navigator.canShare({ files: sortieFichiers });
-    $('partager').classList.toggle('hidden', !ok);
+    $('partager').classList.toggle('hidden', !(navigator.canShare && navigator.canShare({ files: [sortieFichier] })));
   } catch (e) {
     console.error(e);
-    $('r-titre').textContent = '';
-    $('progres').classList.add('hidden');
+    $('r-titre').textContent = ''; $('progres').classList.add('hidden');
     $('r-erreur').textContent = e && e.message ? e.message : String(e);
   } finally { $('fabriquer').disabled = false; }
 };
-$('partager').onclick = async () => { try { await navigator.share({ files: sortieFichiers }); } catch (e) {} };
-$('telecharger').onclick = () => sortieFichiers.forEach((f, i) => setTimeout(() => telecharger(f), i * 400));
+$('partager').onclick = async () => { try { await navigator.share({ files: [sortieFichier] }); } catch (e) {} };
+$('telecharger').onclick = () => telecharger(sortieFichier);
 $('modifier').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); document.body.style.overflow = ''; };
 document.querySelectorAll('[data-copie]').forEach(b => (b.onclick = async () => {
   try { await navigator.clipboard.writeText($(b.dataset.copie).value); } catch (e) { $(b.dataset.copie).select(); document.execCommand('copy'); }
   b.textContent = M.copie; setTimeout(() => (b.textContent = M.copier), 1500);
 }));
-window.__montage = { S, infos }; // pour le contrôle automatique
+
+/* Arrivée depuis Analyse POV (« En faire un Reel ») : l'enregistrement et son journal sont déjà dans le navigateur. */
+if (new URLSearchParams(location.search).get('depuis') === 'pov') {
+  const d = await reprendre('analyse');
+  if (d && d.fichier) charger(d.fichier, d.journal);
+}
+window.__montage = { S, infos, charger, plagesChoisies }; // pour le contrôle automatique
 </script>
 </body>
 </html>

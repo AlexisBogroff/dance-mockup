@@ -271,6 +271,8 @@
     <video id="apercu" controls playsinline></video>
     <button class="gros primary" id="partager" data-t="partager">Partager</button>
     <button class="gros" id="telecharger" data-t="telecharger">Télécharger</button>
+    <button class="gros" id="monter" data-t="monter">En faire un Reel</button>
+    <p class="petit" data-t="monterAide">Le montage coupe les blancs, garde les moments que tu choisis, nettoie ta voix et ajoute ta carte de fin. Ton analyse ne change pas.</p>
     <p class="petit" id="note-format"></p>
     <div class="reseaux">
       <button data-url="https://www.instagram.com/">Instagram</button>
@@ -293,6 +295,7 @@ const T = FR ? {} : {
   prive: 'Nothing is uploaded: the video and the recording stay on your device.',
   paysage: 'Landscape', vertical: 'Vertical', enregistrer: 'Record', terminer: 'Stop',
   pret: 'Your video is ready', partager: 'Share', telecharger: 'Download', refaire: 'Back to the video',
+  monter: 'Turn it into a Reel', monterAide: 'The editor cuts the silences, keeps the moments you pick, cleans up your voice and adds your end card. Your analysis stays as it is.',
   taVoix: 'Your voice', sonVideo: 'Video sound', origine: 'Original size',
   astuceMix: 'Both settings also apply while recording. If the music drowns out your voice, turn your voice up or the video down.',
 };
@@ -335,6 +338,7 @@ const S = {
   camOn: true, camFlux: null, camVideo: null,
   camFx: 1, camFy: 1,    // place de la caméra dans l'espace libre : 0 = à gauche / en haut, 1 = à droite / en bas
   rec: null, recDebut: 0, morceaux: [], fichierSortie: null,
+  journal: null,         // pendant l'enregistrement : le micro seul, le dessin et la lecture, 10 fois par seconde (pour Montage)
   vitesse: 0,
 };
 
@@ -358,7 +362,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '10';
+const VERSION = '11';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -872,8 +876,18 @@ function surveiller() {
     montrerInfo((FR ? 'La vidéo reste bloquée. Envoie cette ligne à Alexis : ' : 'The video is still stuck. Send this line to Alexis: ') + '[' + diagnostic() + ']', 20000);
   }
 }
+/* Le journal de l'enregistrement (OPT-1645, Alexis le 05/12 : le montage « part de la base brute du prof ») : le niveau
+   du micro seul, sans la musique de la vidéo commentée, et les moments où il dessine. Montage s'en sert pour trouver
+   où le coach parle et couper les blancs ; rien d'autre n'en sort. */
+function noterJournal() {
+  const j = S.journal; if (!S.rec || !j) return;
+  const n = Math.floor((performance.now() - j.t0) / 1000 / j.pas) + 1;
+  if (j.voix.length >= n) return;
+  const v = +niveau(micBranche && anaVoix).toFixed(3), d = S.trait ? 1 : 0, l = video.paused ? 0 : 1;
+  while (j.voix.length < n) { j.voix.push(v); j.dessin.push(d); j.lecture.push(l); }
+}
 function boucle() {
-  if (S.mode) { surveiller(); peindre(); majPiste(); majNiveaux(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
+  if (S.mode) { surveiller(); peindre(); majPiste(); majNiveaux(); noterJournal(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
@@ -901,6 +915,7 @@ async function demarrer() {
   S.rec.onstop = () => finir(S.rec.mimeType || type);
   S.rec.start(1000);
   S.recDebut = Date.now();
+  S.journal = { v: 1, pas: 0.1, t0: performance.now(), voix: [], dessin: [], lecture: [] };
   $('rec').classList.add('encours'); $('rec-txt').textContent = T.terminer || 'Terminer';
   $('chrono').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = true));
@@ -957,6 +972,19 @@ document.querySelectorAll('.reseaux button').forEach(b => b.onclick = async () =
   window.open(b.dataset.url, '_blank', 'noopener');
 });
 $('refaire').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); };
+/* En faire un Reel : l'enregistrement et son journal passent à Montage par le navigateur (../commun/passage.js), sans
+   être envoyés ni redemandés au coach. */
+$('monter').onclick = async () => {
+  $('monter').disabled = true;
+  try {
+    const { deposer } = await import('../commun/passage.js');
+    await deposer('analyse', { fichier: S.fichierSortie, journal: S.journal });
+    location.href = '../montage/?depuis=pov';
+  } catch (e) {
+    $('note-reseau').textContent = FR ? 'Le passage au montage a échoué : télécharge la vidéo, puis ouvre-la dans Montage.' : 'Could not open the editor: download the video, then open it in Montage.';
+    $('monter').disabled = false;
+  }
+};
 
 /* ───────────── Messages ───────────── */
 let infoMinuteur = 0;
