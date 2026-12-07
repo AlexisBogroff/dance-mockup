@@ -20,6 +20,14 @@ OptimalFlow, ticket OPT-1117.
   aucune analyse à la place du coach (Alexis). Contrôles : `node --test montage/decoupe.test.mjs` (découpe, temps
   forts, frise, sous-titres) et `PLAYWRIGHT_CORE=… node montage/controle.mjs <sortie>` (Chrome, fichier choisi puis
   POV → Montage de bout en bout).
+  **v5 du 08/12 (OPT-1722), la transcription** : sur l'appareil d'Alexis (activé une fois par `?mac=1`, les cartes du
+  hub), sa voix est écoutée **par son Mac**, toute entière, en pleine précision (service `outils/voix` de Paperclip,
+  `https://hub.eoki.app/voix/`, Tailscale) ; Mac injoignable, le téléphone reprend. Chaque phrase montre ses mots un
+  par un : un toucher fait entendre le mot (la vidéo repart juste avant) et ouvre sa case ; un mot vidé disparaît ;
+  les mots douteux pour la machine sont soulignés. Chaque correction apprend ses mots au Mac (« Tes mots à bien
+  entendre ») et **se refait toute seule aux écoutes suivantes**, avec le mot d'avant comme contexte (« tirage d'eau »
+  → « tirage dos », pas tous les « d'eau ») : « Mes corrections retenues », ✕ pour en oublier une. Contrôle :
+  `PLAYWRIGHT_CORE=… node montage/controle-voix.mjs <analyse.mp4> [adresse du service]`.
 - `commun/` : ce que les outils partagent. `passage.js` passe un fichier d'un outil à l'autre dans le navigateur
   (POV → Montage : l'enregistrement, son journal et le micro seul), `son.js` trouve la parole, coupe les blancs,
   nettoie la voix et cale le micro seul sur l'analyse, `temps-forts.js` coupe ses mots en phrases, les note et choisit

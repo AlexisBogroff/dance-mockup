@@ -97,6 +97,19 @@
   #garder { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); height:38px; font-size:14px; background:var(--glass);
     -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); white-space:nowrap; }
   .phrase { width:100%; min-height:64px; font-size:16px; margin-top:8px; }
+  /* Les mots d'une phrase, chacun touchable : on l'entend, on le réécrit (OPT-1722) */
+  .mots { grid-column:1 / -1; margin:0; font:400 16px/26px var(--sf); color:var(--t1, #fff); letter-spacing:0; }
+  .mot { cursor:pointer; border-radius:6px; padding:1px 1px; -webkit-tap-highlight-color:transparent; }
+  .mot:active { background:rgba(255,255,255,.14); }
+  .mot.douteux { text-decoration:underline wavy rgba(245,181,61,.9); text-decoration-thickness:1.5px; text-underline-offset:4px; }
+  .mot.corrige { color:var(--st, #F5B53D); }
+  .mot.auto { color:var(--st, #F5B53D); text-decoration:underline dashed; text-underline-offset:4px; }
+  #regles li { display:flex; align-items:center; gap:8px; font:400 15px var(--sf); color:var(--t2); letter-spacing:0; }
+  #regles ul { list-style:none; padding:0; margin:6px 0 0; }
+  #regles li button { min-height:0; padding:2px 10px; font-size:13px; }
+  .mot-edit { font:400 16px var(--sf); padding:2px 6px; min-height:0; width:auto; border-radius:8px; display:inline-block; }
+  .mots .reecrire { font:500 13px var(--sf); padding:0 4px; min-height:0; color:var(--t3); background:none; border:0; margin-left:4px; }
+  #vocab { width:100%; min-height:56px; font-size:15px; }
   .phrase-titre { font:600 13px var(--sf); color:var(--t2); margin:14px 0 0; letter-spacing:0; }
   #st-etat { margin:10px 0 0; }
   #frise { width:100%; height:72px; display:block; margin-top:12px; border-radius:12px; background:var(--surface); touch-action:none; cursor:pointer; }
@@ -206,6 +219,15 @@
           <select id="stLangue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option><option value="pt">Português</option><option value="de">Deutsch</option></select></div>
         <div><label data-t="lCouleur">Couleur du mot dit</label><div id="couleurs"></div></div>
       </div>
+      <div id="vocab-zone" class="hidden">
+        <label for="vocab" data-t="lVocab">Tes mots à bien entendre</label>
+        <textarea id="vocab" placeholder="tirage vertical, omoplates, bachata, contretemps"></textarea>
+        <p class="petit" data-t="aVocab" style="margin:4px 0 0">Les mots de ton métier que la machine écrit mal, séparés par des virgules. Chaque mot que tu corriges s'ajoute ici tout seul. Ton Mac s'en sert à chaque écoute.</p>
+        <div class="ligne-boutons"><button class="plain" id="b-reecouter" data-t="reecouter">Réécouter avec ces mots</button></div>
+      </div>
+      <details id="regles" class="hidden"><summary><span data-t="hRegles">Mes corrections retenues</span> <small id="regles-n"></small></summary>
+        <p class="petit" data-t="aRegles" style="margin:4px 0 0">Ce que tu as corrigé une fois se refait tout seul aux écoutes suivantes (souligné en tirets). Touche ✕ pour l'oublier.</p>
+        <ul></ul></details>
     </div>
 
     <details id="toi">
@@ -251,7 +273,8 @@ import * as mb from '../commun/vendor/mediabunny.min.mjs';
 import { chargerPolices, peindreCouvert, telecharger } from '../commun/eoki-tools.js';
 import { reprendre } from '../commun/passage.js';
 import { enveloppe, parole, passages, moments, plages, blancs, cleBlanc, actifDepuisJournal, nettoyerVoix, decalage } from '../commun/son.js';
-import { LANGUES, transcrire, corriger, groupes, groupeA, peindreSousTitre } from '../commun/sous-titres.js';
+import { LANGUES, transcrire, corriger, groupes, groupeA, peindreSousTitre, adresseMac, apprendre, vocabulaire, garderVocabulaire,
+  retenir, oublier, appliquer, corrections, garderCorrections } from '../commun/sous-titres.js';
 import { planifier, choisir, plagesActives, dureePlan } from '../commun/temps-forts.js';
 import { friseFine } from '../commun/frise.js';
 
@@ -269,7 +292,8 @@ const T = FR ? {} : {
   garder: 'Keep this silence', aideFrise: 'On the strip, in colour, what goes into the Reel. Hold your finger still for a moment to zoom in and place the video to the second. Tap a silence to keep it, tap it again to cut it.',
   hSon: 'Sound', iVoix: 'Clean up my voice', iVoixA: 'Removes the low rumble, makes your voice clearer and its volume even.',
   hSt: 'Subtitles', iSt: 'Write my words on screen', iStA: 'Most Reels are watched without sound. Your voice is listened to on your phone, nothing is sent.',
-  lStLangue: 'You speak', lCouleur: 'Colour of the spoken word',
+  lStLangue: 'You speak', lCouleur: 'Colour of the spoken word', lVocab: 'Words to hear right', hRegles: 'My remembered fixes', aRegles: 'What you fixed once is redone by itself on the next listens (dashed underline). Tap ✕ to forget it.',
+  aVocab: 'The words of your craft that the machine gets wrong, separated by commas. Every word you fix is added here by itself. Your Mac uses them each time it listens.', reecouter: 'Listen again with these words',
   hToi: 'Caption', aToi: 'For the hashtags and your bio line. Kept on this device.',
   lDiscipline: 'What you teach', lVille: 'Your city', lLangue: 'Post language', lLien: 'Your link to receive videos (optional)', fabriquer: 'Make the Reel', enCours: 'Making…',
   partager: 'Share', telecharger: 'Download', aMusique: 'Your voice is in the video. If you add music in Instagram, keep it low so you can be heard.',
@@ -295,6 +319,18 @@ const M = {
   stCharge: (x, nom) => (FR ? 'Première fois : téléchargement de la reconnaissance de la voix (' : 'First time: downloading voice recognition (') + M.stModele(nom) + (FR ? ', ensuite gardée sur l\'appareil)… ' : ', then kept on the device)… ') + Math.round(x * 100) + ' %',
   stEcoute: x => (FR ? 'J\'écoute ta voix et je cherche tes temps forts… ' : 'Listening to your voice and looking for your highlights… ') + Math.round(x * 100) + ' %',
   stPret: FR ? 'Relis tes mots dans les phrases gardées : la machine se trompe parfois, et c\'est toi qu\'on lit.' : 'Read your words in the kept sentences: the machine sometimes gets it wrong, and it is you people read.',
+  stMac: (n, s) => FR ? `Écouté par ton Mac en ${s} s. Touche un mot pour l'entendre et le corriger${n ? ` ; ${n} mot${n > 1 ? 's' : ''} douteux, soulignés` : ''}. Un mot vidé disparaît.`
+    : `Listened to by your Mac in ${s} s. Tap a word to hear it and fix it${n ? `; ${n} doubtful word${n > 1 ? 's' : ''}, underlined` : ''}. An emptied word goes away.`,
+  stIci: nom => (FR ? 'Écouté dans ton téléphone' : 'Listened to on your phone') + (nom === 'leger' ? (FR ? ', avec le petit modèle : moins juste' : ', with the small model: less accurate') : '')
+    + (FR ? '. Touche un mot pour l\'entendre et le corriger.' : '. Tap a word to hear it and fix it.'),
+  stRepli: FR ? ' Ton Mac n\'a pas répondu (éteint, ou Tailscale coupé) : la prochaine écoute le réessaiera.' : ' Your Mac did not answer (off, or Tailscale off): the next listen will try again.',
+  stEnvoi: FR ? 'Envoi de ta voix à ton Mac…' : 'Sending your voice to your Mac…',
+  stMacEcoute: x => (FR ? 'Ton Mac écoute toute ta voix… ' : 'Your Mac is listening to your whole voice… ') + Math.round(x * 100) + ' %',
+  stMacCharge: FR ? 'Ton Mac prépare son écoute (quelques secondes la première fois)…' : 'Your Mac is getting ready (a few seconds the first time)…',
+  iStMac: FR ? 'La plupart des Reels se regardent sans le son. Ta voix est écoutée par ton Mac, par ton réseau privé (Tailscale) : rien ne part ailleurs ni n\'est gardé.'
+    : 'Most Reels are watched without sound. Your voice is listened to by your Mac, over your private network (Tailscale): nothing goes anywhere else or is kept.',
+  reecrire: FR ? '✎ réécrire' : '✎ rewrite',
+  stRefait: n => FR ? ` ${n} correction${n > 1 ? 's' : ''} refaite${n > 1 ? 's' : ''} comme la dernière fois (en tirets).` : ` ${n} fix${n > 1 ? 'es' : ''} redone like last time (dashed).`,
   stRien: FR ? 'Aucun mot entendu. Vérifie la langue, ou coupe les sous-titres.' : 'No words heard. Check the language, or turn subtitles off.',
   stErreur: FR ? 'Ta voix n\'a pas pu être écoutée ici (réseau, ou téléphone trop ancien) : pas de temps forts ni de sous-titres. Le Reel peut partir sans : coupe les sous-titres.' : 'Your voice could not be listened to here (network, or phone too old): no highlights or subtitles. The Reel can go without: turn subtitles off.',
   etapeSt: FR ? 'Écriture des sous-titres' : 'Writing subtitles',
@@ -501,15 +537,85 @@ const dureeDe = ps => ps.reduce((s, [a, b]) => s + b - a, 0);
 const motsDu = m => { const i = S.mots.findIndex(w => w.t >= m.debut - 0.05), j = S.mots.findIndex(w => w.t > m.fin + 0.05);
   return [i < 0 ? S.mots.length : i, j < 0 ? S.mots.length : j]; };
 const texteDu = m => { if (!S.mots) return ''; const [i, j] = motsDu(m); return S.mots.slice(i, j).map(w => w.m).join(' '); };
-function ligneTexte(d, m, garde) {
-  d.querySelector('.phrase, .extrait')?.remove();
-  if (S.plansMode !== 'phrases') return;
-  if (garde) {
-    const a = document.createElement('textarea'); a.className = 'phrase'; a.value = texteDu(m);
-    a.onchange = () => { const [i, j] = motsDu(m); S.mots = corriger(S.mots, i, j, a.value); S.groupes = groupes(S.mots); };
-    d.appendChild(a);
-  } else { const p = document.createElement('p'); p.className = 'extrait'; p.textContent = texteDu(m); d.appendChild(p); }
+/* Ses mots, phrase par phrase, gardée ou non (OPT-1722, Alexis le 07/12 : « il faudrait même que je puisse corriger les
+   mots qui ont été écrits ») : un toucher sur un mot le fait entendre (la vidéo repart juste avant) et ouvre sa
+   case ; il le réécrit (un ou plusieurs mots), ou le vide pour l'enlever. Les mots douteux pour la machine sont
+   soulignés. « ✎ réécrire » ouvre toute la phrase. Chaque correction apprend ses mots au Mac (commun/sous-titres.js). */
+const DOUTE = 0.45;
+function ligneTexte(d, m) {
+  d.querySelector('.mots, .phrase')?.remove();
+  if (S.plansMode !== 'phrases' || !S.mots) return;
+  const p = document.createElement('div'); p.className = 'mots';
+  const [i, j] = motsDu(m);
+  for (let k = i; k < j; k++) {
+    const w = S.mots[k], e = document.createElement('span');
+    e.className = 'mot' + (w.corrige ? ' corrige' : w.regle ? ' auto' : w.p != null && w.p < DOUTE ? ' douteux' : ''); e.textContent = w.m; e.dataset.k = k;
+    p.append(e, ' ');
+  }
+  const b = document.createElement('button'); b.className = 'reecrire'; b.textContent = M.reecrire;
+  b.onclick = () => reecrirePhrase(d, m);
+  p.appendChild(b);
+  p.onclick = e => { const w = e.target.closest('.mot'); if (w) editerMot(+w.dataset.k, w); };
+  d.appendChild(p);
 }
+const majTextes = () => document.querySelectorAll('#moments .moment').forEach(d => ligneTexte(d, S.moments[+d.dataset.i]));
+function entendre(a, b) { arreterApercu(); lireApercu([[Math.max(0, a), Math.min(S.duree, b)]], null); }
+function corrigerMots(i, j, texte) {
+  const avant = S.mots.slice(i, j).map(w => w.m).join(' ');
+  const n = String(texte).split(/\s+/).filter(Boolean).length;
+  // Défaire une correction refaite d'office l'oublie ; une correction de 1 à 3 mots se retient, avec le mot d'avant
+  let rs = corrections();
+  for (const w of S.mots.slice(i, j)) if (w.regle) rs = oublier(rs, w.regle);
+  if (j - i <= 3) rs = retenir(rs, avant, texte, i > 0 ? S.mots[i - 1].m : null);
+  garderCorrections(rs); majRegles();
+  S.mots = corriger(S.mots, i, j, texte);
+  for (let k = i; k < i + n; k++) S.mots[k] = { ...S.mots[k], corrige: true };
+  S.groupes = groupes(S.mots);
+  garderVocabulaire(apprendre(vocabulaire(), avant, texte)); majVocab();
+  majTextes();
+}
+function editerMot(k, e) {
+  const w = S.mots[k];
+  if (!w) return;
+  entendre(w.t - 0.6, w.f + 0.9);
+  const c = document.createElement('input'); c.className = 'mot-edit'; c.value = w.m; c.size = Math.max(3, w.m.length + 1);
+  c.setAttribute('enterkeyhint', 'done');
+  e.replaceWith(c); c.focus(); c.select();
+  let fini = false;
+  const finir = ok => {
+    if (fini) return; fini = true;
+    const v = c.value.trim();
+    if (ok && v !== w.m) corrigerMots(k, k + 1, v); else majTextes();
+  };
+  c.oninput = () => { c.size = Math.max(3, c.value.length + 1); };
+  c.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); finir(true); } else if (ev.key === 'Escape') finir(false); };
+  c.onblur = () => finir(true);
+  c.onclick = ev => ev.stopPropagation();
+}
+function reecrirePhrase(d, m) {
+  const [i, j] = motsDu(m);
+  if (S.mots[i]) entendre(S.mots[i].t - 0.3, (S.mots[j - 1] || S.mots[i]).f + 0.5);
+  const a = document.createElement('textarea'); a.className = 'phrase'; a.value = texteDu(m);
+  d.querySelector('.mots')?.replaceWith(a); a.focus();
+  a.onblur = () => { const [i2, j2] = motsDu(m); if (a.value.trim() !== texteDu(m)) corrigerMots(i2, j2, a.value.trim()); else majTextes(); };
+}
+
+/* Ses mots à bien entendre : la liste gardée sur l'appareil, envoyée au Mac à chaque écoute */
+function majVocab() { if (document.activeElement !== $('vocab')) $('vocab').value = vocabulaire().join(', '); }
+function majRegles() {
+  const rs = corrections(), ul = $('regles').querySelector('ul');
+  $('regles').classList.toggle('hidden', !rs.length); $('regles-n').textContent = rs.length ? '(' + rs.length + ')' : '';
+  ul.innerHTML = '';
+  rs.forEach(r => {
+    const li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button');
+    t.textContent = `${r.de} → ${r.vers}`; b.textContent = '✕'; b.setAttribute('aria-label', '✕ ' + r.de);
+    b.onclick = () => { garderCorrections(oublier(corrections(), r.de)); majRegles(); };
+    li.append(t, b); ul.appendChild(li);
+  });
+}
+majRegles();
+$('vocab').addEventListener('change', () => garderVocabulaire($('vocab').value.split(',')));
+$('b-reecouter').onclick = () => { garderVocabulaire($('vocab').value.split(',')); S.mots = null; S.groupes = []; ecouterVoix(); };
 function majMoments() {
   const z = $('moments'); z.innerHTML = '';
   const phr = S.plansMode === 'phrases';
@@ -526,10 +632,10 @@ function majMoments() {
     d.querySelector('button').onclick = () => lireApercu(plages([m], [true], $('couper').checked, S.gardes), d.querySelector('button'));
     d.querySelector('input').onchange = e => {
       S.choisis[i] = e.target.checked; d.classList.toggle('coupe', !e.target.checked);
-      ligneTexte(d, m, e.target.checked); majTotal();
+      majTotal();
     };
     if (S.vign[i]) { const c = d.querySelector('canvas'); c.width = S.vign[i].width; c.height = S.vign[i].height; c.getContext('2d').drawImage(S.vign[i], 0, 0); }
-    ligneTexte(d, m, S.choisis[i]);
+    ligneTexte(d, m);
     z.appendChild(d);
   });
   majTotal();
@@ -672,8 +778,13 @@ function infos() {
 const echapper = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* ───────────── Sa voix écoutée dans le téléphone : les temps forts et les sous-titres ───────────── */
-// ?voix=leger force le modèle léger (le contrôle automatique, ou un téléphone qui peine)
+// ?voix=leger force le modèle léger du téléphone (le contrôle automatique, ou un téléphone qui peine). ?mac=1 fait
+// écouter sa voix par le Mac d'Alexis sur cet appareil, une fois pour toutes (?mac=0 l'éteint) : OPT-1722.
 const MODELE = new URLSearchParams(location.search).get('voix') === 'leger' ? 'leger' : 'auto';
+if (adresseMac()) {
+  $('vocab-zone').classList.remove('hidden'); majVocab();
+  document.querySelector('[data-t="iStA"]').textContent = M.iStMac;
+}
 function ecouterVoix() {
   if (!S.atrack || !S.mono) return null;
   // Avec le micro seul, la parole se cherche dans sa voix sans la musique ; sinon dans les moments trouvés
@@ -682,12 +793,17 @@ function ecouterVoix() {
   if (!morceaux.length) { $('st-etat').textContent = M.stRien; return null; }
   const p = S.stPromesse = transcrire(src, S.rate, morceaux, $('stLangue').value, ({ etat, x, nom }) => {
     if (S.stPromesse !== p) return;
-    if (etat === 'chargement') $('st-etat').textContent = M.stCharge(x, nom);
+    if (nom === 'mac') $('st-etat').textContent = etat === 'envoi' ? M.stEnvoi : etat === 'chargement' ? M.stMacCharge : M.stMacEcoute(x);
+    else if (etat === 'chargement') $('st-etat').textContent = M.stCharge(x, nom);
     else if (etat === 'ecoute') $('st-etat').textContent = M.stEcoute(x);
-  }, MODELE).then(async ({ mots, nom }) => {
+  }, MODELE, vocabulaire()).then(async ({ mots, nom, calcul, repli }) => {
     if (S.stPromesse !== p) return;
+    const refait = appliquer(mots, corrections());
+    mots = refait.mots;
     S.mots = mots; S.groupes = groupes(mots); S.modeleVoix = nom;
-    $('st-etat').textContent = mots.length ? M.stPret : M.stRien;
+    $('st-etat').textContent = !mots.length ? M.stRien
+      : (nom === 'mac' ? M.stMac(mots.filter(w => !w.regle && w.p != null && w.p < DOUTE).length, Math.round(calcul || 0)) : M.stIci(nom) + (repli ? M.stRepli : ''))
+        + (refait.n ? M.stRefait(refait.n) : '');
     await construirePlans();
   }, e => {
     console.warn('voix', e);

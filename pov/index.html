@@ -596,6 +596,9 @@ $('vitesse').onclick = () => {
 /* La frise : toucher ou glisser va à l'instant ; garder le doigt immobile un instant zoome sur quelques secondes, pour
    placer la vidéo au dixième près (Alexis, 06/12 : sur une vidéo de 2 min, on ne pouvait pas avancer d'une seconde).
    Le geste et le dessin sont communs aux outils des coachs (../commun/frise.js). */
+// ?mac=1 (la carte du hub d'Alexis) : Montage fera écouter sa voix par son Mac, sur cet appareil (OPT-1722). Le réglage
+// se garde ici aussi, parce qu'une page ajoutée à l'écran d'accueil de l'iPhone a son propre stockage.
+if (new URLSearchParams(location.search).has('mac')) import('../commun/sous-titres.js').then(m => m.adresseMac());
 let frise = null;
 import('../commun/frise.js').then(m => {
   frise = m.friseFine($('piste'), { duree: L.d, temps: L.t, aller: L.aller, style: 'pouce', couleur: () => '#3D5CFF' });

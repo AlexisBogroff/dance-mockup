@@ -133,11 +133,17 @@ verifier(tfGarde <= 22 && tfGarde >= 8, `A : les temps forts tiennent dans la du
 verifier(tf.some(p => p.garde && /épaule|bassin|genou|appui/i.test(p.texte)), 'A : une correction est gardée');
 verifier(!tf.some(p => p.garde && /salut|merci/i.test(p.texte)), 'A : la salutation et le au revoir sont écartés');
 verifier(!tf.some(p => p.garde && /^(euh|bon|voilà|alors)[\s,.]*((euh|bon|voilà|alors|du coup|en fait)[\s,.]*)*$/i.test(p.texte.trim())), 'A : une phrase faite d\'hésitations est écartée');
-const nTextes = await page.$$eval('#moments textarea', t => t.length);
-verifier(nTextes >= 1 && nTextes === tf.filter(p => p.garde).length, `A : les mots se corrigent dans chaque phrase gardée (${nTextes} champs)`);
-// Corriger un mot : « épaule » devient « ÉPAULE », le minutage reste
-const corrige = await page.evaluate(() => { const t = [...document.querySelectorAll('#moments textarea')].find(x => /épaule|bassin|genou/i.test(x.value)); if (!t) return false;
-  t.value = t.value.replace(/épaule|bassin|genou/i, m => m.toUpperCase()); t.dispatchEvent(new Event('change')); return true; });
+// Depuis le 08/12 (OPT-1722), chaque phrase, gardée ou non, montre ses mots un par un, chacun touchable
+const nTextes = await page.$$eval('#moments .mots', t => t.length);
+verifier(nTextes >= 1 && nTextes === tf.length, `A : les mots se corrigent dans chaque phrase (${nTextes} phrases)`);
+// Corriger un mot au toucher : « épaule » devient « ÉPAULE », le minutage reste (le détail : montage/controle-voix.mjs)
+const cibleMot = page.locator('#moments .mot', { hasText: /^(épaule|bassin|genou)/i }).first();
+let corrige = false;
+if (await cibleMot.count()) {
+  const ancienMot = await cibleMot.textContent();
+  await cibleMot.click(); await page.fill('.mot-edit', ancienMot.replace(/épaule|bassin|genou/i, m => m.toUpperCase())); await page.keyboard.press('Enter');
+  corrige = true;
+}
 verifier(corrige && await page.evaluate(() => window.__montage.S.mots.some(w => /^(ÉPAULE|BASSIN|GENOU)/.test(w.m))), 'A : un mot corrigé passe dans les sous-titres');
 if (await page.$eval('#toi', d => !d.open)) await page.click('#toi summary');
 await page.fill('#discipline', 'Salsa'); await page.fill('#ville', 'Paris');

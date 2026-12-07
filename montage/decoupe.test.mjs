@@ -149,3 +149,43 @@ test('les inventions de la machine partent : boucle d\'un mot, générique de so
   assert.equal(nettoyerMots(w('non non non non non non')).length, 3);
   assert.deepEqual(nettoyerMots(w('Garde ton appui. Sous-titres réalisés par la communauté')).map(x => x.m), ['Garde', 'ton', 'appui.']);
 });
+
+/* ───────────── La transcription qui marche (OPT-1722, Alexis le 07/12) ───────────── */
+test('une correction apprend ses mots au Mac : les nouveaux, l\'expression courte, pas les petits mots', async () => {
+  const { apprendre } = await import('../commun/sous-titres.js');
+  let v = apprendre([], 'tirage d\'eau', 'tirage vertical');
+  assert.deepEqual(v, ['tirage vertical', 'vertical']);
+  v = apprendre(v, 'la', 'là');                          // un petit mot n'apprend rien
+  assert.deepEqual(v, ['tirage vertical', 'vertical']);
+  v = apprendre(v, 'en bois', 'omoplates,');             // ponctuation ôtée, le plus récent d'abord
+  assert.deepEqual(v, ['omoplates', 'tirage vertical', 'vertical']);
+  v = apprendre(v, 'trucs', 'Vertical');                 // sans doublon (casse et accents ignorés)
+  assert.deepEqual(v, ['Vertical', 'omoplates', 'tirage vertical']);
+  assert.equal(apprendre(Array.from({ length: 200 }, (_, i) => 'mot' + i), 'a', 'bachata').length, 120);
+});
+
+test('le son part au Mac en WAV 16 bits 16 kHz, sans saturer', async () => {
+  const { wav16 } = await import('../commun/sous-titres.js');
+  const b = new Uint8Array(await wav16(new Float32Array([0, 0.5, -1, 2])).arrayBuffer()), v = new DataView(b.buffer);
+  assert.equal(String.fromCharCode(...b.slice(0, 4)), 'RIFF'); assert.equal(String.fromCharCode(...b.slice(8, 12)), 'WAVE');
+  assert.equal(v.getUint32(24, true), 16000); assert.equal(v.getUint16(34, true), 16); assert.equal(b.length, 44 + 8);
+  assert.deepEqual([0, 1, 2, 3].map(i => v.getInt16(44 + i * 2, true)), [0, 16383, -32767, 32767]);
+});
+
+test('une correction se refait toute seule ensuite, avec le mot d\'avant comme contexte (homophones)', async () => {
+  const { retenir, appliquer, oublier } = await import('../commun/sous-titres.js');
+  const w = s => s.split(' ').map((m, k) => ({ m, t: k, f: k + 0.5 }));
+  let rs = retenir([], "d'eau", 'dos', 'tirage');
+  assert.deepEqual(rs, [{ de: "tirage d'eau", vers: 'tirage dos' }]);
+  assert.deepEqual(retenir([], "d'eau", 'dos', null), []);          // un mot seul, sans contexte : rien
+  assert.deepEqual(retenir([], 'Épaule.', 'épaule', 'son'), []);     // casse et ponctuation seules : rien
+  assert.deepEqual(retenir([], 'bassin', '', 'le'), []);              // une suppression : rien
+  const { mots, n } = appliquer(w("Là je suis en Tirage d'eau, puis un verre d'eau"), rs);
+  assert.equal(n, 1);
+  assert.equal(mots.map(x => x.m).join(' '), 'Là je suis en Tirage dos, puis un verre d\'eau');
+  assert.equal(mots[5].regle, "tirage d'eau"); assert.equal(mots[5].t, 5);   // même minutage, marqué
+  rs = retenir(rs, 'basse en par', 'bassin part', 'le');
+  const b = appliquer(w('le basse en par trop tard'), rs);
+  assert.equal(b.mots.map(x => x.m).join(' '), 'le bassin part trop tard'); assert.equal(b.mots[2].f, 3.5);
+  assert.equal(oublier(rs, "tirage d'eau").length, 1);
+});

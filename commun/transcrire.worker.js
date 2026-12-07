@@ -49,11 +49,13 @@ async function ecouter(asr, audio, morceaux, langue) {
   const groupes = [];
   for (const [a, b] of morceaux) {
     const g = groupes[groupes.length - 1];
-    if (g && b - g[0] <= 28) g[1] = b; else groupes.push([a, b]);
+    if (g && b - g[0] <= 27) g[1] = b; else groupes.push([a, b]);
   }
   for (const [k, [a0, b0]] of groupes.entries()) {
     postMessage({ etat: 'ecoute', x: k / groupes.length });
-    const a = Math.max(0, a0 - 0.2), b = Math.min(audio.length / rate, b0 + 0.2);
+    // 0,4 s de marge de chaque côté : le début d'un mot dit doucement (« alors », « plie ») passe sous le seuil de la
+    // parole ; avec 0,2 s, il était coupé, et Whisper inventait le reste (OPT-1722)
+    const a = Math.max(0, a0 - 0.4), b = Math.min(audio.length / rate, b0 + 0.4);
     const x = audio.subarray(Math.floor(a * rate), Math.ceil(b * rate));
     if (x.length < rate * 0.3) continue;
     const r = await asr(x, { return_timestamps: 'word', language: langue || null, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 });
