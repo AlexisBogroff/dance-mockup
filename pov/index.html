@@ -275,6 +275,8 @@
     <button class="gros" id="monter" data-t="monter">En faire un Reel</button>
     <p class="petit" data-t="monterAide">Le montage coupe les blancs, garde les moments que tu choisis, nettoie ta voix et ajoute ta carte de fin. Ton analyse ne change pas.</p>
     <p class="petit" id="note-format"></p>
+    <button class="gros primary hidden" id="faite">Vidéo faite : la suivante</button>
+    <p class="petit hidden" id="note-absurde"></p>
     <div class="reseaux">
       <button data-url="https://www.instagram.com/">Instagram</button>
       <button data-url="https://www.tiktok.com/upload">TikTok</button>
@@ -343,11 +345,18 @@ const S = {
   vitesse: 0,
 };
 
+/* ───────────── Absurde (?absurde=1, OPT-1700) ─────────────
+   Le même outil, pour la série d'Alexis : la vidéo est tirée pour lui, et une demande d'« élève » s'affiche en gros quand
+   l'enregistrement démarre, jusqu'à ce qu'il lance la vidéo. Tout le reste est dans ../absurde/absurde.js. */
+const ABSURDE = new URLSearchParams(location.search).has('absurde');
+let ABS = null, ABSM = null;
+
 /* ───────────── Lecteur ───────────── */
 const L = {
   pause() { video.pause(); },
   play() {
     S.traits = []; S.errLecture = ''; S.garde = { t: video.currentTime, depuis: performance.now() };
+    if (ABS) ABSM.cacher(ABS);
     const p = video.play();
     if (p) p.catch(e => { S.errLecture = e.name; montrerInfo((FR ? 'La vidéo ne démarre pas. ' : 'The video does not start. ') + '[' + diagnostic() + ']', 12000); });
   },
@@ -363,7 +372,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '11';
+const VERSION = '12';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -372,7 +381,9 @@ async function verifierVersion() {
     const enLigne = ((await r.text()).match(/const VERSION = '([^']+)'/) || [])[1];
     if (enLigne && enLigne !== VERSION && sessionStorage.getItem('pov-maj') !== enLigne) {
       sessionStorage.setItem('pov-maj', enLigne);
-      location.replace(location.pathname + '?v=' + enLigne);
+      // Les paramètres de l'adresse restent (?absurde=1, ?mac=1) : seule la version change
+      const q = new URLSearchParams(location.search); q.set('v', enLigne);
+      location.replace(location.pathname + '?' + q);
     }
   } catch (e) {}
 }
@@ -380,6 +391,30 @@ verifierVersion();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifierVersion(); });
 
 /* ───────────── Accueil ───────────── */
+if (ABSURDE) {
+  document.title = 'Eoki Tools · Absurde';
+  document.querySelector('#accueil h1').textContent = 'Absurde';
+  document.querySelector('#accueil [data-t="intro"]').textContent = FR
+    ? "La vidéo et la demande de l'élève sont choisies pour toi. La demande s'affiche quand tu lances l'enregistrement ; lance la vidéo quand tu as fini de la lire."
+    : 'The video and the student request are picked for you. The request appears when you start recording; play the video when you are done reading it.';
+  $('choisir').textContent = FR ? 'Charger une vidéo' : 'Load a video';
+  $('choisir').onclick = () => { preparerAudio(); chargerAbsurde(); };
+  chargerAbsurde();
+}
+async function chargerAbsurde() {
+  $('choisir').disabled = true;
+  try {
+    ABSM = ABSM || await import('../absurde/absurde.js');
+    ABS = await ABSM.preparer();
+    if (!ABS.video) { $('erreur').textContent = FR ? 'Toutes les vidéos sont faites : demande-en d\'autres à Claude.' : 'All videos are done.'; return; }
+    $('erreur').textContent = FR ? 'Chargement de la vidéo…' : 'Loading the video…';
+    const f = await ABSM.telecharger(ABS.video, x => { $('erreur').textContent = (FR ? 'Chargement de la vidéo… ' : 'Loading the video… ') + Math.round(x * 100) + ' %'; });
+    S.fichier = f; S.secours = false; S.source = 'fichier'; S.essais = [];
+    installerVideo(0);
+  } catch (e) {
+    $('erreur').textContent = (FR ? 'La vidéo ne se charge pas (' : 'The video does not load (') + (e.message || e.name) + (FR ? '). Touche « Charger une vidéo ».' : '). Tap “Load a video”.');
+  } finally { $('choisir').disabled = false; }
+}
 // Le son de la page se prépare dès ce toucher : il tourne déjà quand la vidéo arrive (voir brancherVideo)
 $('choisir').onclick = () => { preparerAudio(); $('fichier').click(); };
 $('fichier').onchange = e => {
@@ -782,6 +817,7 @@ function peindre() {
 
   // La caméra du coach, hors zoom, en miroir, dans son cadre de verre
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (ABS) ABSM.peindre(ctx, ABS, W, H);
   peindreCamera();
   peindreMarque(W, H);
 }
@@ -920,6 +956,7 @@ async function demarrer() {
   S.rec.ondataavailable = e => e.data.size && S.morceaux.push(e.data);
   S.rec.onstop = () => finir(S.rec.mimeType || type);
   S.rec.start(1000);
+  if (ABS) { L.pause(); ABSM.montrer(ABS); }
   enregistrerVoix();
   S.recDebut = Date.now();
   S.journal = { v: 1, pas: 0.1, t0: performance.now(), voix: [], dessin: [], lecture: [] };
@@ -963,7 +1000,7 @@ function finir(type) {
   const blob = new Blob(S.morceaux, { type: mp4 ? 'video/mp4' : 'video/webm' });
   const n = new Date(), d2 = x => String(x).padStart(2, '0');
   const date = `${n.getFullYear()}-${d2(n.getMonth() + 1)}-${d2(n.getDate())}-${d2(n.getHours())}h${d2(n.getMinutes())}`;
-  S.fichierSortie = new File([blob], `eoki-analyse-pov-${date}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type });
+  S.fichierSortie = new File([blob], `eoki-${ABSURDE ? 'absurde' : 'analyse-pov'}-${date}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type });
   S.rec = null;
   $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
   $('chrono').classList.add('hidden');
@@ -973,8 +1010,13 @@ function finir(type) {
   const peutPartager = navigator.canShare && navigator.canShare({ files: [S.fichierSortie] });
   $('partager').classList.toggle('hidden', !peutPartager);
   if (!peutPartager) $('note-format').textContent = (M.partageAbsent + ' ' + $('note-format').textContent).trim();
+  if (ABS && ABS.video) {
+    $('faite').classList.remove('hidden'); $('note-absurde').classList.remove('hidden');
+    $('note-absurde').textContent = (FR ? 'Source, à recopier dans le texte du post : ' : 'Source, for the post text: ') + ABS.video.page;
+  }
   $('resultat').classList.remove('hidden');
 }
+$('faite').onclick = () => { if (ABS) ABSM.marquerFaite(ABS); location.reload(); };
 $('telecharger').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(S.fichierSortie); a.download = S.fichierSortie.name;

@@ -1,0 +1,85 @@
+{
+ "_lisez_moi": "Banque des vidéos d'Absurde (OPT-1700). Uniquement des banques libres de droits qui permettent l'usage commercial (Pexels, Pixabay) : un animal, aucune personne reconnaissable, rien qui situe Alexis. Ajout : ajouter-videos.py. Une vidéo marquée « faite » sur l'appareil ne revient plus.",
+ "videos": [
+  {
+   "id": "pexels-37187951",
+   "animal": "chèvres",
+   "quoi": "chevreaux qui jouent",
+   "page": "https://www.pexels.com/video/playful-baby-goats-frolic-outdoors-37187951/",
+   "mp4": "https://videos.pexels.com/video-files/37187951/15754114_1080_1920_60fps.mp4",
+   "mo": 118
+  },
+  {
+   "id": "pexels-9482204",
+   "animal": "chiens",
+   "quoi": "course après la balle",
+   "page": "https://www.pexels.com/video/black-dogs-getting-a-ball-9482204/",
+   "mp4": "https://videos.pexels.com/video-files/9482204/9482204-hd_1080_1920_30fps.mp4",
+   "mo": 11
+  },
+  {
+   "id": "pexels-26508236",
+   "animal": "chat",
+   "quoi": "bondit sur un laser",
+   "page": "https://www.pexels.com/video/blonde-cat-playing-with-laser-light-26508236/",
+   "mp4": "https://videos.pexels.com/video-files/26508236/11954838_1080_1920_60fps.mp4",
+   "mo": 7
+  },
+  {
+   "id": "pexels-36863366",
+   "animal": "chevaux",
+   "quoi": "galop",
+   "page": "https://www.pexels.com/video/wild-horses-galloping-through-lush-green-hills-36863366/",
+   "mp4": "https://videos.pexels.com/video-files/36863366/15616938_1080_1920_60fps.mp4",
+   "mo": 87
+  },
+  {
+   "id": "pexels-31150587",
+   "animal": "écureuil",
+   "quoi": "saute dans les branches",
+   "page": "https://www.pexels.com/video/gray-squirrel-leaping-through-forest-branches-31150587/",
+   "mp4": "https://videos.pexels.com/video-files/31150587/13309775_1080_1920_30fps.mp4",
+   "mo": 13
+  },
+  {
+   "id": "pexels-40715869",
+   "animal": "pigeons",
+   "quoi": "marchent et picorent",
+   "page": "https://www.pexels.com/video/urban-pigeons-walking-on-sunlit-pavement-40715869/",
+   "mp4": "https://videos.pexels.com/video-files/40715869/17392678_1080_1920_25fps.mp4",
+   "mo": 12
+  },
+  {
+   "id": "pexels-8348496",
+   "animal": "canard",
+   "quoi": "bat des ailes",
+   "page": "https://www.pexels.com/video/a-duck-on-the-grass-flapping-it-s-wings-8348496/",
+   "mp4": "https://videos.pexels.com/video-files/8348496/8348496-hd_1080_2048_25fps.mp4",
+   "mo": 4
+  },
+  {
+   "id": "pexels-4434202",
+   "animal": "otaries",
+   "quoi": "jouent dans l'eau",
+   "page": "https://www.pexels.com/video/sea-lions-playing-with-each-other-4434202/",
+   "mp4": "https://videos.pexels.com/video-files/4434202/4434202-hd_1080_1920_30fps.mp4",
+   "mo": 15
+  },
+  {
+   "id": "pexels-39722043",
+   "animal": "poule",
+   "quoi": "marche vers la caméra",
+   "page": "https://www.pexels.com/video/brown-chicken-roaming-outdoors-enclosure-39722043/",
+   "mp4": "https://videos.pexels.com/video-files/39722043/16937379_1080_1920_50fps.mp4",
+   "mo": 8
+  },
+  {
+   "id": "pexels-36708259",
+   "animal": "mouette",
+   "quoi": "s'envole",
+   "page": "https://www.pexels.com/video/seagull-gliding-over-sunset-coastline-36708259/",
+   "mp4": "https://videos.pexels.com/video-files/36708259/15559620_1080_1920_25fps.mp4",
+   "mo": 16
+  }
+ ]
+}

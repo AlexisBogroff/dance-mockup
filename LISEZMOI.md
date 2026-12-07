@@ -11,6 +11,13 @@ OptimalFlow, ticket OPT-1117.
 
 À côté du prototype, deux pages que les coachs ouvrent sans compte, tout se passant dans leur navigateur :
 - `pov/` : **Analyse POV** (OPT-1604), commenter sa propre vidéo face caméra.
+- `absurde/` : **Absurde** (OPT-1700, 08/12), pour la série d'Alexis (l'« expert » très sérieux qui analyse un animal).
+  Pas une copie : `absurde/` renvoie sur `pov/?absurde=1`, et `absurde/absurde.js` ajoute la vidéo tirée au hasard
+  dans `absurde/videos.json` (Pexels, jamais une vidéo marquée faite), une demande d'« élève » et un prénom tirés de
+  `absurde/questions.js` en évitant les derniers sortis, la carte bleu et Maize qui s'affiche au démarrage de
+  l'enregistrement et disparaît à la lecture, et « Vidéo faite » à la fin (mémoire de l'appareil). Ajouter des vidéos :
+  `python3 -I absurde/ajouter-videos.py lignes.txt` (chaque fichier vérifié). Contrôle :
+  `PLAYWRIGHT_CORE=… node absurde/controle.mjs [capture.png]`.
 - `montage/` : **Montage** (OPT-1645), v4 du 06/12 : il part de l'analyse brute du coach (Analyse POV, bouton « En faire
   un Reel », ou une vidéo choisie) et choisit ses **temps forts** pour une durée visée (20, 30 ou 45 s, ou tout) : ses
   phrases notées (ce qu'il dit en dessinant, juste après le mouvement, en peu de mots ; hésitations et salutations
