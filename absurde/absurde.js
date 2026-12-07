@@ -108,17 +108,18 @@ export function peindreCarte(ctx, etat, W, H, bulle) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const marge = W * 0.09, largeur = W - 2 * marge;
   const zoneH = Math.min(H, W * 4 / 3) * 0.78;       // le texte tient dans le 3:4 du profil
+  const avecBulle = !!(bulle && bulle.complete && bulle.naturalWidth);
   let taille = Math.round(W * 0.115), lignes, hNom, hBulle, total;
   for (;;) {
     ctx.font = `italic 800 ${taille}px ${POLICE}`;
     lignes = couper(ctx, etat.question, largeur);
-    hNom = taille * 0.62; hBulle = taille * 1.25;
+    hNom = taille * 0.62; hBulle = avecBulle ? taille * 1.25 : 0;
     total = hBulle * 1.35 + lignes.length * taille * 1.06 + hNom * 2;
     if (total <= zoneH || taille < 30) break;
     taille = Math.round(taille * 0.93);
   }
   let y = H / 2 - total / 2;
-  if (bulle && bulle.complete && bulle.naturalWidth) ctx.drawImage(bulle, marge - hBulle * 0.06, y, hBulle * 176 / 146, hBulle);
+  if (avecBulle) ctx.drawImage(bulle, marge - hBulle * 0.06, y, hBulle * 176 / 146, hBulle);
   y += hBulle * 1.35 + taille * 0.85;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = T.texte;
   ctx.font = `italic 800 ${taille}px ${POLICE}`;
@@ -146,9 +147,11 @@ function peindreRideau(ctx, etat, W, H) {
   ctx.restore();
 }
 /** La miniature du Reel : la carte seule, sans caméra, en 1080 × 1920 PNG. */
-export async function miniature(etat, bulle) {
+/** La miniature : la carte sans la bulle d'Eoki (Alexis, 08/12 : dans la grille du profil, des logos partout ; la
+    bulle reste sur la carte de la vidéo, pendant qu'il lit la demande). */
+export async function miniature(etat) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
-  peindreCarte(c.getContext('2d'), etat, 1080, 1920, bulle);
+  peindreCarte(c.getContext('2d'), etat, 1080, 1920, null);
   const b = await new Promise(ok => c.toBlob(ok, 'image/png'));
   const nom = 'miniature-' + etat.nom.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') + '.png';
   return new File([b], nom, { type: 'image/png' });

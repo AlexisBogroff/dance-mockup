@@ -78,13 +78,13 @@ verifier(Math.abs(place - 0.8) < 0.05, 'la frise : en glissant vite, la vidéo s
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
 verifier(await page.isVisible('#faite') && await page.isVisible('#miniature'), 'à la fin : « Vidéo faite », « Miniature » et la source à recopier');
-const mini = await page.evaluate(async () => { const f = await ABSM.miniature(ABS, MARQUE[0]); const i = await createImageBitmap(f); return [f.type, i.width, i.height]; });
+const mini = await page.evaluate(async () => { const f = await ABSM.miniature(ABS); const i = await createImageBitmap(f); return [f.type, i.width, i.height]; });
 verifier(mini[0] === 'image/png' && mini[1] === 1080 && mini[2] === 1920, 'la miniature sort en PNG 1080 × 1920');
-const clair = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS, MARQUE[0]); ABS.theme = 'fonce';
+const clair = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS); ABS.theme = 'fonce';
   const i = await createImageBitmap(f), c = new OffscreenCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0);
   return [...x.getImageData(40, 1800, 1, 1).data].slice(0, 3); });
 verifier(clair[0] > 225 && clair[2] > 240, 'le thème clair : fond lavande pâle des posts clairs (' + clair.join(',') + ')');
-if (process.argv[3]) { const b64 = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS, MARQUE[0]); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
+if (process.argv[3]) { const b64 = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
 // sur un petit téléphone, l'écran de fin défile en entier : le haut (la vidéo et son plein écran) et le bas (« Vidéo faite »)
 await page.setViewportSize({ width: 375, height: 600 });
 const defile = await page.evaluate(() => { const r = document.getElementById('resultat'); r.scrollTop = 0;

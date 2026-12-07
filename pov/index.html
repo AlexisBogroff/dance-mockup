@@ -377,7 +377,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '16';
+const VERSION = '17';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -1061,7 +1061,7 @@ function afficherResultat() {
 }
 // La miniature : la carte seule, à choisir comme couverture du Reel (Instagram : « Modifier la couverture », depuis la pellicule)
 $('miniature').onclick = async () => {
-  const f = await ABSM.miniature(ABS, MARQUE[0]);
+  const f = await ABSM.miniature(ABS);
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
 };
