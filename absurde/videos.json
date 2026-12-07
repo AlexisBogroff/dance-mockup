@@ -80,6 +80,246 @@
    "page": "https://www.pexels.com/video/seagull-gliding-over-sunset-coastline-36708259/",
    "mp4": "https://videos.pexels.com/video-files/36708259/15559620_1080_1920_25fps.mp4",
    "mo": 16
+  },
+  {
+   "id": "pexels-39417737",
+   "animal": "chien",
+   "quoi": "saute attraper le frisbee",
+   "page": "https://www.pexels.com/video/happy-dog-playing-with-frisbee-in-sunny-park-39417737/",
+   "mp4": "https://videos.pexels.com/video-files/39417737/16783624_1080_1920_30fps.mp4",
+   "mo": 19
+  },
+  {
+   "id": "pexels-6853400",
+   "animal": "chat",
+   "quoi": "saute du haut du piano",
+   "page": "https://www.pexels.com/video/a-cat-jumping-down-from-the-piano-6853400/",
+   "mp4": "https://videos.pexels.com/video-files/6853400/6853400-hd_1080_2048_25fps.mp4",
+   "mo": 4
+  },
+  {
+   "id": "pexels-34202847",
+   "animal": "chatons",
+   "quoi": "se bagarrent en roulant",
+   "page": "https://www.pexels.com/video/playful-kittens-wrestling-on-pavement-34202847/",
+   "mp4": "https://videos.pexels.com/video-files/34202847/14496818_1080_1920_30fps.mp4",
+   "mo": 39
+  },
+  {
+   "id": "pexels-10409740",
+   "animal": "chiots",
+   "quoi": "jouent et courent, neige",
+   "page": "https://www.pexels.com/video/dogs-playing-on-snow-10409740/",
+   "mp4": "https://videos.pexels.com/video-files/10409740/10409740-hd_1080_1920_30fps.mp4",
+   "mo": 5
+  },
+  {
+   "id": "pexels-31543898",
+   "animal": "chevreaux",
+   "quoi": "grimpent sur un rocher",
+   "page": "https://www.pexels.com/video/playful-goats-climbing-on-rocks-at-petting-zoo-31543898/",
+   "mp4": "https://videos.pexels.com/video-files/31543898/13443905_1080_1920_30fps.mp4",
+   "mo": 21
+  },
+  {
+   "id": "pexels-34808826",
+   "animal": "chèvres",
+   "quoi": "se donnent des coups de tête",
+   "page": "https://www.pexels.com/video/playful-goats-head-butting-on-farm-lawn-34808826/",
+   "mp4": "https://videos.pexels.com/video-files/34808826/14758660_1080_1920_60fps.mp4",
+   "mo": 24
+  },
+  {
+   "id": "pexels-37190794",
+   "animal": "oie",
+   "quoi": "bat des ailes, éclabousse",
+   "page": "https://www.pexels.com/video/serene-lake-with-swans-and-ducks-in-autumn-37190794/",
+   "mp4": "https://videos.pexels.com/video-files/37190794/15754958_1080_1920_30fps.mp4",
+   "mo": 79
+  },
+  {
+   "id": "pexels-31889170",
+   "animal": "canard",
+   "quoi": "bat des ailes, planche",
+   "page": "https://www.pexels.com/video/white-duck-splashing-by-pond-in-tranquil-park-31889170/",
+   "mp4": "https://videos.pexels.com/video-files/31889170/13582928_1080_1920_25fps.mp4",
+   "mo": 9
+  },
+  {
+   "id": "pexels-20197139",
+   "animal": "lapin",
+   "quoi": "creuse dans le sable",
+   "page": "https://www.pexels.com/video/cute-rabbit-digs-sand-at-praia-grande-in-portugal-20197139/",
+   "mp4": "https://videos.pexels.com/video-files/20197139/20197139-hd_1080_1920_25fps.mp4",
+   "mo": 3
+  },
+  {
+   "id": "pexels-39169819",
+   "animal": "ours",
+   "quoi": "grimpe à un arbre",
+   "page": "https://www.pexels.com/video/playful-bear-climbing-trees-in-forest-enclosure-39169819/",
+   "mp4": "https://videos.pexels.com/video-files/39169819/16667064_1080_1920_30fps.mp4",
+   "mo": 54
+  },
+  {
+   "id": "pexels-35570398",
+   "animal": "ours polaire",
+   "quoi": "se roule dans la neige",
+   "page": "https://www.pexels.com/video/playful-polar-bear-rolling-in-snow-35570398/",
+   "mp4": "https://videos.pexels.com/video-files/35570398/15072068_1080_1920_30fps.mp4",
+   "mo": 58
+  },
+  {
+   "id": "pexels-17836410",
+   "animal": "phoque",
+   "quoi": "nage et tourne sous l'eau",
+   "page": "https://www.pexels.com/video/robbe-aquarium-biarritz-17836410/",
+   "mp4": "https://videos.pexels.com/video-files/17836410/17836410-hd_1080_1920_25fps.mp4",
+   "mo": 6
+  },
+  {
+   "id": "pexels-12463591",
+   "animal": "manchot",
+   "quoi": "nage vers la caméra",
+   "page": "https://www.pexels.com/video/close-up-of-penguin-swimming-12463591/",
+   "mp4": "https://videos.pexels.com/video-files/12463591/12463591-hd_1080_1920_30fps.mp4",
+   "mo": 5
+  },
+  {
+   "id": "pexels-39178093",
+   "animal": "cerf",
+   "quoi": "court dans la prairie",
+   "page": "https://www.pexels.com/video/graceful-fallow-deer-running-in-open-field-39178093/",
+   "mp4": "https://videos.pexels.com/video-files/39178093/16670719_1080_1920_60fps.mp4",
+   "mo": 13
+  },
+  {
+   "id": "pexels-34538566",
+   "animal": "kangourous",
+   "quoi": "se chamaillent debout pour jouer",
+   "page": "https://www.pexels.com/video/kangaroos-playing-in-snowy-outdoor-enclosure-34538566/",
+   "mp4": "https://videos.pexels.com/video-files/34538566/14634386_1080_1920_30fps.mp4",
+   "mo": 28
+  },
+  {
+   "id": "pexels-34192747",
+   "animal": "écureuil",
+   "quoi": "grimpe le long du tronc",
+   "page": "https://www.pexels.com/video/playful-squirrel-climbing-tree-in-urban-setting-34192747/",
+   "mp4": "https://videos.pexels.com/video-files/34192747/14493136_1080_1920_30fps.mp4",
+   "mo": 19
+  },
+  {
+   "id": "pexels-29208640",
+   "animal": "dauphins",
+   "quoi": "bondissent hors de l'eau",
+   "page": "https://www.pexels.com/video/dolphins-leaping-in-open-ocean-at-sunset-29208640/",
+   "mp4": "https://videos.pexels.com/video-files/29208640/12610032_1080_1920_30fps.mp4",
+   "mo": 140
+  },
+  {
+   "id": "pexels-38187895",
+   "animal": "chevaux",
+   "quoi": "galopent dans la poussière",
+   "page": "https://www.pexels.com/video/galloping-wild-horses-in-dusty-plains-38187895/",
+   "mp4": "https://videos.pexels.com/video-files/38187895/16212353_1080_1920_30fps.mp4",
+   "mo": 4
+  },
+  {
+   "id": "pexels-39780480",
+   "animal": "porcelets",
+   "quoi": "trottent et fouillent la paille",
+   "page": "https://www.pexels.com/video/playful-piglets-exploring-a-straw-enclosure-39780480/",
+   "mp4": "https://videos.pexels.com/video-files/39780480/16964294_1080_1920_30fps.mp4",
+   "mo": 27
+  },
+  {
+   "id": "pexels-16409649",
+   "animal": "poule",
+   "quoi": "se dandine, danse presque",
+   "page": "https://www.pexels.com/video/poule-qui-danse-ou-presque-16409649/",
+   "mp4": "https://videos.pexels.com/video-files/16409649/16409649-hd_1080_1920_30fps.mp4",
+   "mo": 8
+  },
+  {
+   "id": "pexels-33000377",
+   "animal": "carpes",
+   "quoi": "se ruent sur la nourriture",
+   "page": "https://www.pexels.com/video/feeding-frenzy-among-lively-pond-fish-33000377/",
+   "mp4": "https://videos.pexels.com/video-files/33000377/14064740_1080_1920_30fps.mp4",
+   "mo": 103
+  },
+  {
+   "id": "pexels-34213432",
+   "animal": "loutre",
+   "quoi": "nage sur le dos",
+   "page": "https://www.pexels.com/video/playful-otter-swimming-in-calm-aquarium-waters-34213432/",
+   "mp4": "https://videos.pexels.com/video-files/34213432/14501119_1080_1920_30fps.mp4",
+   "mo": 51
+  },
+  {
+   "id": "pexels-35585207",
+   "animal": "perruche calopsitte",
+   "quoi": "joue avec son jouet",
+   "page": "https://www.pexels.com/video/cute-cockatiel-playing-on-wooden-perch-35585207/",
+   "mp4": "https://videos.pexels.com/video-files/35585207/15079073_1080_1920_60fps.mp4",
+   "mo": 17
+  },
+  {
+   "id": "pexels-37297578",
+   "animal": "alpaga",
+   "quoi": "se contorsionne pour se gratter",
+   "page": "https://www.pexels.com/video/playful-alpacas-in-outdoor-pen-37297578/",
+   "mp4": "https://videos.pexels.com/video-files/37297578/15799186_1080_1920_30fps.mp4",
+   "mo": 9
+  },
+  {
+   "id": "pexels-12525660",
+   "animal": "lézard",
+   "quoi": "avance parmi les brindilles",
+   "page": "https://www.pexels.com/video/footage-of-walking-lizard-12525660/",
+   "mp4": "https://videos.pexels.com/video-files/12525660/12525660-hd_1080_1920_30fps.mp4",
+   "mo": 8
+  },
+  {
+   "id": "pexels-7691993",
+   "animal": "chat tacheté",
+   "quoi": "saute d'une caisse",
+   "page": "https://www.pexels.com/video/cat-jumping-from-a-box-7691993/",
+   "mp4": "https://videos.pexels.com/video-files/7691993/7691993-hd_1080_2048_30fps.mp4",
+   "mo": 5
+  },
+  {
+   "id": "pexels-35813212",
+   "animal": "vaches",
+   "quoi": "luttent tête contre tête",
+   "page": "https://www.pexels.com/video/two-cows-in-snowy-field-gently-interacting-35813212/",
+   "mp4": "https://videos.pexels.com/video-files/35813212/15184452_1920_1080_30fps.mp4",
+   "mo": 5
+  },
+  {
+   "id": "pexels-37830359",
+   "animal": "hamsters",
+   "quoi": "s'agitent autour d'une coque",
+   "page": "https://www.pexels.com/video/adorable-hamsters-in-cage-playing-37830359/",
+   "mp4": "https://videos.pexels.com/video-files/37830359/16046282_1920_1080_30fps.mp4",
+   "mo": 13
+  },
+  {
+   "id": "pexels-15795015",
+   "animal": "renard",
+   "quoi": "trotte droit vers la caméra",
+   "page": "https://www.pexels.com/video/fox-slow-motion-15795015/",
+   "mp4": "https://videos.pexels.com/video-files/15795015/15795015-hd_1080_1920_30fps.mp4",
+   "mo": 6
+  },
+  {
+   "id": "pexels-9036481",
+   "animal": "âne et chien",
+   "quoi": "gambadent sur la colline",
+   "page": "https://www.pexels.com/video/a-donkey-and-a-dog-running-on-the-field-9036481/",
+   "mp4": "https://videos.pexels.com/video-files/9036481/9036481-hd_1920_1080_25fps.mp4",
+   "mo": 12
   }
  ]
 }
