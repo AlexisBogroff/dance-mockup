@@ -32,3 +32,6 @@ export async function reprendre(cle, ageMax = 24 * 3600e3) {
     return v && Date.now() - v.depose < ageMax ? v : null;
   } catch (e) { return null; }
 }
+
+/** Retire ce qui est déposé sous `cle` (une fin d'enregistrement terminée, par exemple). */
+export function effacer(cle) { return faire('readwrite', t => t.delete(cle)).catch(() => {}); }

@@ -128,7 +128,22 @@ export function peindreCarte(ctx, etat, W, H, bulle) {
   ctx.restore();
 }
 export function peindre(ctx, etat, W, H, bulle) {
-  if (etat && etat.visible) peindreCarte(ctx, etat, W, H, bulle);
+  if (!etat) return;
+  if (etat.visible) peindreCarte(ctx, etat, W, H, bulle);
+  else if (!etat.montree) peindreRideau(ctx, etat, W, H);
+}
+/* Avant l'enregistrement, ni la vidéo ni la demande ne se voient (Alexis, 08/12 : « je savais déjà que c'était une
+   brebis ») : un rideau du thème tiré, avec une seule consigne. Il n'est jamais enregistré, puisque la demande le
+   remplace dès que l'enregistrement démarre. */
+function peindreRideau(ctx, etat, W, H) {
+  const T = THEMES[etat.theme] || THEMES.fonce;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = T.fond; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = T.texte; ctx.globalAlpha = 0.7; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `600 ${Math.round(W * 0.045)}px ${POLICE}`;
+  ctx.fillText('Lance l\u2019enregistrement :', W / 2, H * 0.45);
+  ctx.fillText('la demande arrive, puis Play.', W / 2, H * 0.45 + W * 0.065);
+  ctx.restore();
 }
 /** La miniature du Reel : la carte seule, sans caméra, en 1080 × 1920 PNG. */
 export async function miniature(etat, bulle) {

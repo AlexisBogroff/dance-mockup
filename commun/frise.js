@@ -36,6 +36,31 @@ export function defiler([a, b], u, duree, dt) {
   return [na, na + l];
 }
 
+/**
+ * Placer une vidéo pendant qu'on glisse (Alexis, 08/12 : « quand je bouge le curseur, il faut que ça montre précisément
+ * sur quelle image je suis »). Sur iPhone, une nouvelle demande de position annule la précédente avant qu'elle ait
+ * affiché son image : en glissant vite, on ne voyait rien. Ici, une seule recherche à la fois ; la suivante part quand
+ * la précédente a montré son image, toujours vers la dernière position demandée. `lecteur()` rend l'élément vidéo
+ * (il peut changer : Analyse POV en crée un neuf à chaque relance). Tout outil qui déplace une vidéo passe par là.
+ */
+export function allerFluide(lecteur) {
+  let attente = null;
+  const branches = new WeakSet();
+  return t => {
+    const v = lecteur(); if (!v) return;
+    if (!branches.has(v)) {
+      branches.add(v);
+      v.addEventListener('seeked', () => {
+        if (attente == null || v !== lecteur()) return;
+        const x = attente; attente = null;
+        if (Math.abs(v.currentTime - x) > 0.001) v.currentTime = x;
+      });
+    }
+    if (v.seeking) { attente = t; return; }
+    attente = null; v.currentTime = t;
+  };
+}
+
 /** m:ss, ou m:ss,d (au dixième) quand on est zoomé. */
 export function heure(s, dixiemes = false) {
   s = Math.max(0, s || 0);
@@ -55,7 +80,10 @@ export function heure(s, dixiemes = false) {
  * Renvoie { dessiner() } : l'outil l'appelle à chaque image, et { zoom() } : vrai pendant le zoom.
  */
 export function friseFine(canvas, { duree, temps, aller, toucher = null, peindre = null, style = 'ligne', couleur = () => '#3D5CFF' }) {
-  let geste = null;       // { id, x0, ancre, bouge, minuteur, u }
+  let geste = null;       // { id, x0, ancre, bouge, minuteur, u, t }
+  // L'instant visé pendant le geste. Le zoom s'ancrait sur temps(), la position que la vidéo annonce : sur iPhone, elle
+  // retarde (ou vaut encore 0) tant que la recherche n'est pas finie, et le zoom renvoyait au début (Alexis, 08/12).
+  const viser = t => { if (geste) geste.t = t; aller(t); };
   let cible = null;       // la fenêtre zoomée voulue, ou null
   let vue = null;         // la fenêtre affichée (glisse vers la cible)
   let avant = performance.now();
@@ -67,7 +95,7 @@ export function friseFine(canvas, { duree, temps, aller, toucher = null, peindre
     geste.ancre = e.clientX;
     geste.minuteur = setTimeout(() => {
       if (!geste || cible || !(duree() > FENETRE * 1.5)) return;
-      cible = fenetreSous(temps(), geste.u, duree());
+      cible = fenetreSous(geste.t ?? temps(), geste.u, duree());
       vue ||= pleine();
       navigator.vibrate?.(8);
     }, TENUE);
@@ -77,7 +105,7 @@ export function friseFine(canvas, { duree, temps, aller, toucher = null, peindre
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     geste = { id: e.pointerId, x0: e.clientX, bouge: false, u: part(e) };
-    aller(instant(geste.u, pleine(), duree()));
+    viser(instant(geste.u, pleine(), duree()));
     armer(e);
   });
   canvas.addEventListener('pointermove', e => {
@@ -85,8 +113,8 @@ export function friseFine(canvas, { duree, temps, aller, toucher = null, peindre
     geste.u = part(e);
     if (Math.abs(e.clientX - geste.x0) > IMMOBILE) geste.bouge = true;
     if (Math.abs(e.clientX - geste.ancre) > IMMOBILE && !cible) armer(e); // il bouge encore : la tenue repart de zéro
-    if (cible) aller(instant(geste.u, cible, duree()));
-    else if (geste.bouge) aller(instant(geste.u, pleine(), duree()));
+    if (cible) viser(instant(geste.u, cible, duree()));
+    else if (geste.bouge) viser(instant(geste.u, pleine(), duree()));
   });
   const lever = e => {
     if (!geste || e.pointerId !== geste.id) return;
@@ -107,7 +135,7 @@ export function friseFine(canvas, { duree, temps, aller, toucher = null, peindre
     // Près d'un bord, la fenêtre défile et la tête suit le doigt
     if (cible && geste) {
       const n = defiler(cible, geste.u, d, dt);
-      if (n[0] !== cible[0]) { cible = n; vue = [...n]; aller(instant(geste.u, cible, d)); }
+      if (n[0] !== cible[0]) { cible = n; vue = [...n]; viser(instant(geste.u, cible, d)); }
     }
     // La fenêtre affichée glisse vers la cible (zoom) ou vers la frise entière (retour)
     const but = cible || pleine();
@@ -117,7 +145,7 @@ export function friseFine(canvas, { duree, temps, aller, toucher = null, peindre
       if (!cible && Math.abs(vue[0]) < 0.01 && Math.abs(vue[1] - d) < 0.01) vue = null;
     }
     const v = vue || pleine(), x = t => (t - v[0]) / (v[1] - v[0]) * W;
-    const ctx = canvas.getContext('2d'), acc = couleur(), t = temps();
+    const ctx = canvas.getContext('2d'), acc = couleur(), t = geste && geste.t != null ? geste.t : temps();
     ctx.clearRect(0, 0, W, H);
     if (peindre) peindre(ctx, W, H, x, v, k);
     else {

@@ -276,7 +276,7 @@ import { enveloppe, parole, passages, moments, plages, blancs, cleBlanc, actifDe
 import { LANGUES, transcrire, corriger, groupes, groupeA, peindreSousTitre, adresseMac, apprendre, vocabulaire, garderVocabulaire,
   retenir, oublier, appliquer, corrections, garderCorrections } from '../commun/sous-titres.js';
 import { planifier, choisir, plagesActives, dureePlan } from '../commun/temps-forts.js';
-import { friseFine } from '../commun/frise.js';
+import { friseFine, allerFluide } from '../commun/frise.js';
 
 const $ = id => document.getElementById(id);
 
@@ -763,8 +763,9 @@ function toucherFrise(t) {
   const [a] = bl.sort((p, q) => Math.abs((p[0] + p[1]) / 2 - t) - Math.abs((q[0] + q[1]) / 2 - t))[0];
   basculerBlanc(a); lecteur.currentTime = Math.max(0, a - 0.5);
 }
+const allerLecteur = allerFluide(() => lecteur);
 const frise = friseFine($('frise'), { duree: () => S.duree || 0, temps: () => lecteur.currentTime || 0,
-  aller: t => { if (apercu) arreterApercu(); lecteur.currentTime = t; }, toucher: toucherFrise, peindre: peindreFrise, couleur: accent });
+  aller: t => { if (apercu) arreterApercu(); allerLecteur(t); }, toucher: toucherFrise, peindre: peindreFrise, couleur: accent });
 requestAnimationFrame(boucle);
 
 /* ───────────── Le Reel ───────────── */

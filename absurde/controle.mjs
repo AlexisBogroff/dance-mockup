@@ -48,7 +48,11 @@ await page.waitForTimeout(500);
 const centre = () => page.evaluate(() => { const c = document.getElementById('toile'); return [...c.getContext('2d').getImageData(c.width / 2, c.height * 0.3, 1, 1).data].slice(0, 3); });
 // la carte : bleu nuit des posts d'Eoki (#0E143D), un peu éclairci par la lueur
 const estBleu = p => p[2] > 55 && p[2] < 150 && p[0] < 50 && p[1] < 65 && p[2] > p[0] + 30;
-verifier(!estBleu(await centre()), 'avant l\'enregistrement, la demande reste cachée (la surprise)');
+const rideau = await page.evaluate(() => { const c = document.getElementById('toile'), x = c.getContext('2d');
+  const px = (u, v) => [...x.getImageData(c.width * u, c.height * v, 1, 1).data].slice(0, 3).join(',');
+  return { theme: ABS.theme, points: [px(0.5, 0.15), px(0.2, 0.8), px(0.8, 0.6)] }; });
+const fond = rideau.theme === 'clair' ? '241,243,253' : '14,20,61';
+verifier(rideau.points.every(p => p === fond), `avant l'enregistrement, ni la vidéo ni la demande : le rideau du thème ${rideau.theme} (${rideau.points.join(' ; ')})`);
 const demande = await page.evaluate(() => ABS && ABS.question + ' — ' + ABS.nom);
 verifier(!!demande, 'une demande et un prénom sont tirés : ' + demande);
 // le thème est tiré au hasard : le contrôle fixe le foncé pour lire la couleur de la carte
@@ -67,7 +71,10 @@ if (process.argv[2]) await page.locator('#toile').screenshot({ path: process.arg
 await page.click('#lecture');
 await page.waitForTimeout(500);
 verifier(!estBleu(await centre()), 'la vidéo lancée : la demande disparaît');
-await page.waitForTimeout(800);
+// la frise : plusieurs positions demandées très vite, la vidéo finit sur la dernière (une recherche à la fois)
+const place = await page.evaluate(async () => { L.pause(); for (const t of [0.4, 1.1, 2.3, 1.7, 2.9, 0.8]) L.aller(t);
+  await new Promise(ok => setTimeout(ok, 1200)); return L.t(); });
+verifier(Math.abs(place - 0.8) < 0.05, 'la frise : en glissant vite, la vidéo se place sur la dernière position demandée (' + place.toFixed(2) + ' s)');
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
 verifier(await page.isVisible('#faite') && await page.isVisible('#miniature'), 'à la fin : « Vidéo faite », « Miniature » et la source à recopier');
@@ -80,6 +87,14 @@ verifier(clair[0] > 225 && clair[2] > 240, 'le thème clair : fond lavande pâle
 if (process.argv[3]) { const b64 = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS, MARQUE[0]); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
 const nom = await page.evaluate(() => S.fichierSortie.name);
 verifier(/^eoki-absurde-/.test(nom), 'le fichier s\'appelle ' + nom);
+// il quitte l'outil et revient : l'écran de fin est toujours là, avec sa demande, tant qu'il n'a pas fini
+const avant = await page.evaluate(() => ABS.question + ' — ' + ABS.nom);
+await page.waitForTimeout(4500); // le temps de garder la fin (micro seul compris)
+await page.reload(); await page.waitForURL(/absurde=1/);
+await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 15000 });
+const apres = await page.evaluate(() => [ABS && ABS.question + ' — ' + ABS.nom, S.fichierSortie && S.fichierSortie.size, !!S.journal]);
+verifier(apres[0] === avant && apres[1] > 0 && apres[2] && await page.isVisible('#faite') && !await page.isVisible('#refaire'),
+  'en revenant dans l\'outil : l\'écran de fin est toujours là (même demande, enregistrement et journal gardés)');
 await page.click('#faite');
 await page.waitForLoadState('load');
 await page.waitForFunction(() => /faites|done/.test(document.getElementById('erreur').textContent), null, { timeout: 15000 });

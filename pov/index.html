@@ -364,7 +364,7 @@ const L = {
   enPause() { return video.paused; },
   t() { return video.currentTime || 0; },
   d() { return isFinite(video.duration) ? video.duration : 0; },
-  aller(t) { video.currentTime = Math.max(0, Math.min(L.d() || 0, t)); },
+  aller(t) { allerVideo(Math.max(0, Math.min(L.d() || 0, t))); },
   vitesse(v) { video.playbackRate = v; },
 };
 
@@ -373,7 +373,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '14';
+const VERSION = '15';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -400,8 +400,11 @@ if (ABSURDE) {
     : 'The video and the student request are picked for you. The request appears when you start recording; play the video when you are done reading it.';
   $('choisir').textContent = FR ? 'Charger une vidéo' : 'Load a video';
   $('choisir').onclick = () => { preparerAudio(); chargerAbsurde(); };
-  chargerAbsurde();
 }
+reprendreFin().then(repris => {
+  if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE); return; }
+  if (ABSURDE) chargerAbsurde();
+});
 async function chargerAbsurde() {
   $('choisir').disabled = true;
   try {
@@ -636,7 +639,10 @@ $('vitesse').onclick = () => {
 // se garde ici aussi, parce qu'une page ajoutée à l'écran d'accueil de l'iPhone a son propre stockage.
 if (new URLSearchParams(location.search).has('mac')) import('../commun/sous-titres.js').then(m => m.adresseMac());
 let frise = null;
+// Placer la vidéo : direct jusqu'au chargement de la frise, puis une recherche à la fois (commun/frise.js, allerFluide)
+let allerVideo = t => { video.currentTime = t; };
 import('../commun/frise.js').then(m => {
+  allerVideo = m.allerFluide(() => video);
   frise = m.friseFine($('piste'), { duree: L.d, temps: L.t, aller: L.aller, style: 'pouce', couleur: () => '#3D5CFF' });
 }).catch(e => console.warn('frise', e));
 // Un bouton cliqué ne garde pas le focus : la barre d'espace reste à la lecture
@@ -1006,7 +1012,38 @@ function finir(type) {
   $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
   $('chrono').classList.add('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = false));
-  $('apercu').src = URL.createObjectURL(blob);
+  afficherResultat();
+  garderFin();
+}
+/* L'écran de fin reste tant qu'on n'est pas passé à la suite (Alexis, 08/12 : « je suis sorti de l'outil, je suis revenu
+   et elle avait disparu »). L'enregistrement, son journal, le micro seul et, dans Absurde, la demande tirée sont gardés
+   sur l'appareil (commun/passage.js) ; en rouvrant l'outil, on retrouve cet écran. Ils partent avec « Vidéo faite »
+   (Absurde) ou « Nouvelle vidéo » (Analyse POV), ou sont remplacés par l'enregistrement suivant. */
+const CLE_FIN = 'fin-' + (ABSURDE ? 'absurde' : 'pov');
+async function garderFin() {
+  try {
+    const voix = S.voix ? await Promise.race([S.voix, new Promise(ok => setTimeout(() => ok(null), 4000))]) : null;
+    const abs = ABS ? { ...ABS, visible: false, montree: true } : null;
+    const { deposer } = await import('../commun/passage.js');
+    await deposer(CLE_FIN, { fichier: S.fichierSortie, journal: S.journal, voix, abs });
+  } catch (e) { console.warn('fin non gardée', e); }
+}
+async function reprendreFin() {
+  try {
+    const { reprendre } = await import('../commun/passage.js');
+    const v = await reprendre(CLE_FIN, 14 * 24 * 3600e3);
+    if (!v || !v.fichier) return false;
+    S.fichierSortie = v.fichier; S.journal = v.journal || null; S.voix = Promise.resolve(v.voix || null);
+    if (v.abs) { ABSM = ABSM || await import('../absurde/absurde.js'); ABS = v.abs; }
+    S.repris = true;
+    afficherResultat();
+    return true;
+  } catch (e) { return false; }
+}
+async function oublierFin() { try { const { effacer } = await import('../commun/passage.js'); await effacer(CLE_FIN); } catch (e) {} }
+function afficherResultat() {
+  const mp4 = /mp4/.test(S.fichierSortie.type);
+  $('apercu').src = URL.createObjectURL(S.fichierSortie);
   $('note-format').textContent = mp4 ? '' : M.webm;
   const peutPartager = navigator.canShare && navigator.canShare({ files: [S.fichierSortie] });
   $('partager').classList.toggle('hidden', !peutPartager);
@@ -1023,7 +1060,7 @@ $('miniature').onclick = async () => {
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
 };
-$('faite').onclick = () => { if (ABS) ABSM.marquerFaite(ABS); location.reload(); };
+$('faite').onclick = async () => { if (ABS) ABSM.marquerFaite(ABS); await oublierFin(); location.reload(); };
 $('telecharger').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(S.fichierSortie); a.download = S.fichierSortie.name;
@@ -1047,7 +1084,12 @@ document.querySelectorAll('.reseaux button').forEach(b => b.onclick = async () =
   $('note-reseau').textContent = M.reseauTelecharge(r);
   window.open(b.dataset.url, '_blank', 'noopener');
 });
-$('refaire').onclick = () => { $('apercu').pause(); $('resultat').classList.add('hidden'); };
+// Repris après une sortie de l'outil, la vidéo d'origine n'est plus là : le bouton devient « Nouvelle vidéo » (Analyse
+// POV) ; dans Absurde, on passe à la suite par « Vidéo faite ».
+$('refaire').onclick = async () => {
+  if (S.repris) { await oublierFin(); location.reload(); return; }
+  $('apercu').pause(); $('resultat').classList.add('hidden');
+};
 /* En faire un Reel : l'enregistrement et son journal passent à Montage par le navigateur (../commun/passage.js), sans
    être envoyés ni redemandés au coach, avec le micro seul (pour les sous-titres). */
 $('monter').onclick = async () => {
