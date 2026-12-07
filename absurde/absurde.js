@@ -8,7 +8,7 @@
 //  - « Vidéo faite » à la fin : elle ne revient plus jamais.
 // Tout se garde sur l'appareil (localStorage), comme le reste des outils : rien n'est envoyé.
 
-import { QUESTIONS, PRENOMS } from './questions.js';
+import { QUESTIONS, PRENOMS, PRENOMS_COURANTS, PRENOMS_OCCIDENTAUX, POIDS_PRENOMS } from './questions.js';
 
 const CLE = { faites: 'absurde-faites', noms: 'absurde-noms', questions: 'absurde-questions' };
 const lire = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
@@ -26,6 +26,14 @@ function retenir(cle, x, taille) {
   ecrire(cle, r.slice(-Math.max(1, Math.floor(taille / 2))));
 }
 
+/** Un prénom selon sa fréquence : d'abord le groupe (courants, autres occidentaux, monde), puis un prénom du groupe,
+    hors des derniers sortis tant que possible. */
+export function tirerPrenom(recents, hasard = Math.random()) {
+  const p = POIDS_PRENOMS;
+  const groupe = hasard < p.courants ? PRENOMS_COURANTS : hasard < p.courants + p.occidentaux ? PRENOMS_OCCIDENTAUX : PRENOMS;
+  return tirer(groupe, recents);
+}
+
 export async function preparer() {
   const r = await fetch(new URL('./videos.json', import.meta.url).href + '?n=' + Date.now(), { cache: 'no-store' });
   const videos = (await r.json()).videos || [];
@@ -35,7 +43,8 @@ export async function preparer() {
     video: restantes.length ? auHasard(restantes) : null,
     restantes: restantes.length,
     question: tirer(QUESTIONS, lire(CLE.questions)),
-    nom: tirer(PRENOMS, lire(CLE.noms)),
+    nom: tirerPrenom(lire(CLE.noms)),
+    theme: Math.random() < 0.5 ? 'clair' : 'fonce',   // tiré au hasard à chaque vidéo (Alexis, 08/12)
     visible: false,
     montree: false,
   };
@@ -60,7 +69,7 @@ export async function telecharger(video, progres) {
 /** La demande apparaît : on la compte comme sortie (prénom et question), même s'il ne finit pas la vidéo. */
 export function montrer(etat) {
   etat.visible = true;
-  if (!etat.montree) { etat.montree = true; retenir(CLE.questions, etat.question, QUESTIONS.length); retenir(CLE.noms, etat.nom, PRENOMS.length); }
+  if (!etat.montree) { etat.montree = true; retenir(CLE.questions, etat.question, QUESTIONS.length); retenir(CLE.noms, etat.nom, 60); }
 }
 export function cacher(etat) { etat.visible = false; }
 
@@ -73,7 +82,12 @@ export function marquerFaite(etat) {
    (#0E143D) avec une lueur en haut à droite, la bulle d'Eoki, la demande en très gros, en gras italique blanc, alignée à
    gauche, et le prénom dessous en lavande (#BCC6FA), comme une signature. Le texte tient dans le carré central 3:4 que
    la grille du profil montre. Peinte dans la toile (donc dans la vidéo, la caméra par-dessus) et en miniature. */
-const NUIT = '#0E143D', LUEUR = '#2A3488', LAVANDE = '#BCC6FA';
+// Deux thèmes, comme les posts du profil (Alexis, 08/12) : foncé (bleu nuit, texte blanc, prénom lavande) ou clair
+// (fond lavande très pâle, texte presque noir, prénom en bleu d'Eoki), tirés au hasard à chaque vidéo.
+const THEMES = {
+  fonce: { fond: '#0E143D', lueur: '#2A3488', lueur0: 'rgba(14,20,61,0)', texte: '#FFFFFF', nom: '#BCC6FA' },
+  clair: { fond: '#F1F3FD', lueur: '#D4DBFB', lueur0: 'rgba(241,243,253,0)', texte: '#131417', nom: '#3D5CFF' },
+};
 const POLICE = '"Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
 function couper(ctx, texte, largeur) {
   const out = []; let l = '';
@@ -87,9 +101,10 @@ function couper(ctx, texte, largeur) {
 export function peindreCarte(ctx, etat, W, H, bulle) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = NUIT; ctx.fillRect(0, 0, W, H);
+  const T = THEMES[etat.theme] || THEMES.fonce;
+  ctx.fillStyle = T.fond; ctx.fillRect(0, 0, W, H);
   const g = ctx.createRadialGradient(W * 0.8, H * 0.12, 0, W * 0.8, H * 0.12, Math.max(W, H) * 0.55);
-  g.addColorStop(0, LUEUR); g.addColorStop(1, 'rgba(14,20,61,0)');
+  g.addColorStop(0, T.lueur); g.addColorStop(1, T.lueur0);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const marge = W * 0.09, largeur = W - 2 * marge;
   const zoneH = Math.min(H, W * 4 / 3) * 0.78;       // le texte tient dans le 3:4 du profil
@@ -105,10 +120,10 @@ export function peindreCarte(ctx, etat, W, H, bulle) {
   let y = H / 2 - total / 2;
   if (bulle && bulle.complete && bulle.naturalWidth) ctx.drawImage(bulle, marge - hBulle * 0.06, y, hBulle * 176 / 146, hBulle);
   y += hBulle * 1.35 + taille * 0.85;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = T.texte;
   ctx.font = `italic 800 ${taille}px ${POLICE}`;
   for (const l of lignes) { ctx.fillText(l, marge, y); y += taille * 1.06; }
-  ctx.font = `italic 600 ${Math.round(hNom)}px ${POLICE}`; ctx.fillStyle = LAVANDE;
+  ctx.font = `italic 600 ${Math.round(hNom)}px ${POLICE}`; ctx.fillStyle = T.nom;
   ctx.fillText('— ' + etat.nom, marge, y + hNom * 0.7);
   ctx.restore();
 }

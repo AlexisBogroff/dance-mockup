@@ -51,6 +51,14 @@ const estBleu = p => p[2] > 55 && p[2] < 150 && p[0] < 50 && p[1] < 65 && p[2] >
 verifier(!estBleu(await centre()), 'avant l\'enregistrement, la demande reste cachée (la surprise)');
 const demande = await page.evaluate(() => ABS && ABS.question + ' — ' + ABS.nom);
 verifier(!!demande, 'une demande et un prénom sont tirés : ' + demande);
+// le thème est tiré au hasard : le contrôle fixe le foncé pour lire la couleur de la carte
+const themes = await page.evaluate(() => { const vus = new Set(); for (let i = 0; i < 400; i++) vus.add(Math.random() < 0.5 ? 'clair' : 'fonce'); return [ABS.theme, vus.size]; });
+verifier(['clair', 'fonce'].includes(themes[0]), 'un thème est tiré pour cette vidéo : ' + themes[0]);
+const tirage = await page.evaluate(async () => { const q = await import('../absurde/questions.js'); const n = { c: 0, o: 0, m: 0 };
+  for (let i = 0; i < 3000; i++) { const p = ABSM.tirerPrenom([]); if (q.PRENOMS_COURANTS.includes(p)) n.c++; else if (q.PRENOMS_OCCIDENTAUX.includes(p)) n.o++; else n.m++; }
+  return n; });
+verifier(tirage.c > 1500 && tirage.c + tirage.o > 2400 && tirage.m > 200, `les prénoms suivent les poids (courants ${tirage.c}, autres occidentaux ${tirage.o}, monde ${tirage.m} sur 3000)`);
+await page.evaluate(() => { ABS.theme = 'fonce'; });
 await page.click('#rec');
 await page.waitForFunction(() => S.rec, null, { timeout: 8000 });
 await page.waitForTimeout(300);
@@ -65,7 +73,11 @@ await page.waitForFunction(() => !document.getElementById('resultat').classList.
 verifier(await page.isVisible('#faite') && await page.isVisible('#miniature'), 'à la fin : « Vidéo faite », « Miniature » et la source à recopier');
 const mini = await page.evaluate(async () => { const f = await ABSM.miniature(ABS, MARQUE[0]); const i = await createImageBitmap(f); return [f.type, i.width, i.height]; });
 verifier(mini[0] === 'image/png' && mini[1] === 1080 && mini[2] === 1920, 'la miniature sort en PNG 1080 × 1920');
-if (process.argv[3]) { const b64 = await page.evaluate(async () => { const f = await ABSM.miniature(ABS, MARQUE[0]); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
+const clair = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS, MARQUE[0]); ABS.theme = 'fonce';
+  const i = await createImageBitmap(f), c = new OffscreenCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0);
+  return [...x.getImageData(40, 1800, 1, 1).data].slice(0, 3); });
+verifier(clair[0] > 225 && clair[2] > 240, 'le thème clair : fond lavande pâle des posts clairs (' + clair.join(',') + ')');
+if (process.argv[3]) { const b64 = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS, MARQUE[0]); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
 const nom = await page.evaluate(() => S.fichierSortie.name);
 verifier(/^eoki-absurde-/.test(nom), 'le fichier s\'appelle ' + nom);
 await page.click('#faite');

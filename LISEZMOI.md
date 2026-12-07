@@ -14,7 +14,7 @@ OptimalFlow, ticket OPT-1117.
 - `absurde/` : **Absurde** (OPT-1700, 08/12), pour la série d'Alexis (l'« expert » très sérieux qui analyse un animal).
   Pas une copie : `absurde/` renvoie sur `pov/?absurde=1`, et `absurde/absurde.js` ajoute la vidéo tirée au hasard
   dans `absurde/videos.json` (Pexels, jamais une vidéo marquée faite), une demande d'« élève » et un prénom tirés de
-  `absurde/questions.js` en évitant les derniers sortis, la carte (style des posts d’@eoki.app : bleu nuit, gras italique blanc, prénom en lavande) qui s’affiche au démarrage de
+  `absurde/questions.js` en évitant les derniers sortis, la carte (style des posts d’@eoki.app, thème clair ou foncé tiré au hasard ; prénoms tirés selon leur fréquence, occidentaux surtout) qui s’affiche au démarrage de
   l'enregistrement et disparaît à la lecture, « Miniature » (la carte seule en PNG, pour la couverture du Reel) et « Vidéo faite » à la fin (mémoire de l’appareil). Ajouter des vidéos :
   `python3 -I absurde/ajouter-videos.py lignes.txt` (chaque fichier vérifié). Contrôle :
   `PLAYWRIGHT_CORE=… node absurde/controle.mjs [capture.png]`.

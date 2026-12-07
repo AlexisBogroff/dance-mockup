@@ -144,6 +144,32 @@ export const QUESTIONS = [
   'Do I have talent or should I quit?',
 ];
 
+// Les prénoms (Alexis, 08/12) : suivre leur fréquence réelle, surtout occidentale, pour qu'un spectateur reconnaisse
+// un pote (« regarde Jake, tu galères avec ton take off ») et lui envoie la vidéo. Trois groupes, tirés selon POIDS_PRENOMS :
+// les plus portés en Occident (la plupart des tirages), les autres prénoms occidentaux, et le reste du monde, en test.
+export const PRENOMS_COURANTS = [
+  'Jake', 'Josh', 'Chris', 'Mike', 'Matt', 'Alex', 'Dan', 'Tom', 'Ryan', 'Nick', 'Sam', 'Ben', 'James', 'John', 'David',
+  'Kevin', 'Jason', 'Justin', 'Tyler', 'Brandon', 'Kyle', 'Eric', 'Steve', 'Mark', 'Paul', 'Luke', 'Jack', 'Harry',
+  'Charlie', 'Oliver', 'Max', 'Leo', 'Adam', 'Andrew', 'Anthony', 'Jordan', 'Sarah', 'Jessica', 'Emily',
+  'Ashley', 'Laura', 'Anna', 'Emma', 'Julia', 'Sophie', 'Chloe', 'Megan', 'Rachel', 'Lauren', 'Hannah', 'Nicole',
+  'Amanda', 'Maria', 'Kate', 'Lucy', 'Olivia', 'Mia', 'Grace', 'Ella', 'Amy', 'Jenny', 'Lisa', 'Thomas', 'Lucas',
+  'Nicolas', 'Julien', 'Maxime', 'Pierre', 'Antoine', 'Camille', 'Manon', 'Léa', 'Marie', 'Pablo', 'Carlos', 'Javier',
+  'Sergio', 'Lucía', 'Marta', 'Andrea', 'Marco', 'Luca', 'Giulia', 'Francesca', 'Felix', 'Jonas', 'Lukas', 'Lena',
+  'João', 'Pedro', 'Gabriel', 'Ana', 'Beatriz', 'Daniel', 'Sofia', 'Diego', 'Alejandro', 'Valentina',
+];
+export const PRENOMS_OCCIDENTAUX = [
+  'Brad', 'Chad', 'Derek', 'Trevor', 'Cody', 'Dylan', 'Logan', 'Mason', 'Ethan', 'Noah', 'Liam', 'Aiden', 'Connor',
+  'Sean', 'Patrick', 'Brian', 'Gary', 'Greg', 'Todd', 'Scott', 'Keith', 'Craig', 'Dave', 'Pete', 'Rob', 'Bob', 'Phil',
+  'Gavin', 'Callum', 'Rory', 'Finn', 'Archie', 'Alfie', 'Freddie', 'Theo', 'Hugo', 'Jules', 'Bastien', 'Kévin',
+  'Romain', 'Quentin', 'Clément', 'Baptiste', 'Florian', 'Jérôme', 'Sébastien', 'Mathilde', 'Pauline', 'Océane',
+  'Inès', 'Clara', 'Justine', 'Élodie', 'Aurélie', 'Brenda', 'Karen', 'Stacy', 'Brittany', 'Kayla', 'Madison', 'Taylor',
+  'Courtney', 'Heather', 'Tiffany', 'Amber', 'Kelsey', 'Becky', 'Holly', 'Zoe', 'Abby', 'Molly', 'Poppy', 'Imogen',
+  'Freya', 'Isla', 'Niamh', 'Siobhan', 'Sven', 'Lars', 'Björn', 'Erik', 'Ingrid', 'Astrid', 'Annika', 'Jan', 'Tobias',
+  'Niklas', 'Moritz', 'Jannik', 'Leonie', 'Johanna', 'Matteo', 'Lorenzo', 'Alessandro', 'Chiara', 'Martina', 'Raúl',
+  'Iker', 'Álvaro', 'Nerea', 'Paula', 'Rafael', 'Thiago', 'Bruno', 'Camila', 'Larissa', 'Fernanda', 'Mateo', 'Santiago',
+  'Ximena', 'Wojtek', 'Kasia', 'Pieter', 'Daan', 'Sanne', 'Bram',
+];
+export const POIDS_PRENOMS = { courants: 0.6, occidentaux: 0.27, monde: 0.13 };
 export const PRENOMS = [
   'Jake', 'Philippine', 'Aiko', 'Mateo', 'Fatou', 'Ravi', 'Ingrid', 'Kwame', 'Lucía', 'Dmitri', 'Amara', 'Yusuf', 'Sakura',
   'Thiago', 'Nkechi', 'Lars', 'Mei', 'Omar', 'Svetlana', 'Diego', 'Aroha', 'Hamza', 'Freya', 'Kenji', 'Zanele', 'Pablo',
