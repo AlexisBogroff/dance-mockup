@@ -85,6 +85,14 @@ const clair = await page.evaluate(async () => { ABS.theme = 'clair'; const f = a
   return [...x.getImageData(40, 1800, 1, 1).data].slice(0, 3); });
 verifier(clair[0] > 225 && clair[2] > 240, 'le thème clair : fond lavande pâle des posts clairs (' + clair.join(',') + ')');
 if (process.argv[3]) { const b64 = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS, MARQUE[0]); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
+// sur un petit téléphone, l'écran de fin défile en entier : le haut (la vidéo et son plein écran) et le bas (« Vidéo faite »)
+await page.setViewportSize({ width: 375, height: 600 });
+const defile = await page.evaluate(() => { const r = document.getElementById('resultat'); r.scrollTop = 0;
+  const haut = document.getElementById('apercu').getBoundingClientRect().top;
+  r.scrollTop = r.scrollHeight; const bas = document.getElementById('faite').getBoundingClientRect().bottom;
+  return { haut, bas, h: innerHeight }; });
+verifier(defile.haut >= 0 && defile.bas <= defile.h, `petit écran : l'écran de fin défile jusqu'en haut (vidéo à ${Math.round(defile.haut)} px) et jusqu'en bas (« Vidéo faite » visible)`);
+await page.setViewportSize({ width: 390, height: 844 });
 const nom = await page.evaluate(() => S.fichierSortie.name);
 verifier(/^eoki-absurde-/.test(nom), 'le fichier s\'appelle ' + nom);
 // il quitte l'outil et revient : l'écran de fin est toujours là, avec sa demande, tant qu'il n'a pas fini

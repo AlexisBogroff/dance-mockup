@@ -59,7 +59,11 @@
   .marque.petite .marque-logo { width:28px; height:23px; }
 
   /* Accueil */
-  #accueil { height:100%; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; }
+  /* Un écran plus haut que le téléphone doit défiler jusqu'en haut (Alexis, 08/12 : dans Absurde, impossible de remonter
+     jusqu'au bouton plein écran de la vidéo de fin). Centrer par align-items:center coupe le haut sans qu'on puisse y
+     revenir ; margin:auto sur la carte centre quand elle tient, et laisse tout défiler quand elle ne tient pas. */
+  #accueil { height:100%; display:flex; padding:24px; overflow:auto; }
+  #accueil > .carte, #resultat > .carte { margin:auto; }
   .carte { width:100%; max-width:460px; display:flex; flex-direction:column; gap:12px; }
   .carte h1 { font:700 34px/41px var(--sfd); letter-spacing:-.012em; margin:14px 0 0; }
   .carte p { margin:0 0 10px; color:var(--t2); font:400 17px/22px var(--sf); }
@@ -141,11 +145,11 @@
   #mix .astuce { flex-basis:100%; font-size:13px; color:var(--t3); letter-spacing:0; }
 
   /* Résultat */
-  #resultat { position:fixed; inset:0; background:rgba(0,0,0,.9); display:flex; align-items:center;
-    justify-content:center; padding:20px; z-index:10; overflow:auto; }
+  #resultat { position:fixed; inset:0; background:rgba(0,0,0,.9); display:flex; z-index:10; overflow:auto;
+    padding:calc(16px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
   #resultat .carte { max-width:520px; }
   #resultat h1 { margin:6px 0 4px; }
-  #apercu { width:100%; max-height:55vh; background:var(--surface); border-radius:26px; }
+  #apercu { width:100%; max-height:46vh; background:var(--surface); border-radius:26px; }
   .reseaux { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
   .reseaux button { height:40px; padding:0 16px; }
   button.plain { background:none; box-shadow:none; color:var(--acc-t); }
@@ -373,7 +377,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '15';
+const VERSION = '16';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -400,6 +404,7 @@ if (ABSURDE) {
     : 'The video and the student request are picked for you. The request appears when you start recording; play the video when you are done reading it.';
   $('choisir').textContent = FR ? 'Charger une vidéo' : 'Load a video';
   $('choisir').onclick = () => { preparerAudio(); chargerAbsurde(); };
+  if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; }
 }
 reprendreFin().then(repris => {
   if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE); return; }
