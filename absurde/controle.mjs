@@ -62,6 +62,11 @@ const tirage = await page.evaluate(async () => { const q = await import('../absu
   for (let i = 0; i < 3000; i++) { const p = ABSM.tirerPrenom([]); if (q.PRENOMS_COURANTS.includes(p)) n.c++; else if (q.PRENOMS_OCCIDENTAUX.includes(p)) n.o++; else n.m++; }
   return n; });
 verifier(tirage.c > 1500 && tirage.c + tirage.o > 2400 && tirage.m > 200, `les prénoms suivent les poids (courants ${tirage.c}, autres occidentaux ${tirage.o}, monde ${tirage.m} sur 3000)`);
+const familles = await page.evaluate(() => { const vs = ['animal', 'objet', 'nature', 'ville'].flatMap(f => [1, 2, 3].map(i => ({ id: f + i, famille: f })));
+  const n = {}; let suite = 0, der = null;
+  for (let i = 0; i < 2000; i++) { const v = ABSM.tirerVideo(vs, der); n[v.famille] = (n[v.famille] || 0) + 1; if (v.famille === der) suite++; der = v.famille; }
+  return { n, suite }; });
+verifier(familles.suite === 0 && Object.values(familles.n).every(x => x > 400), `les familles tournent (${JSON.stringify(familles.n)}), jamais deux fois la même de suite`);
 await page.evaluate(() => { ABS.theme = 'fonce'; });
 await page.click('#rec');
 await page.waitForFunction(() => S.rec, null, { timeout: 8000 });

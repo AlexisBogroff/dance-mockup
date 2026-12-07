@@ -10,7 +10,7 @@
 
 import { QUESTIONS, PRENOMS, PRENOMS_COURANTS, PRENOMS_OCCIDENTAUX, POIDS_PRENOMS } from './questions.js';
 
-const CLE = { faites: 'absurde-faites', noms: 'absurde-noms', questions: 'absurde-questions' };
+const CLE = { faites: 'absurde-faites', noms: 'absurde-noms', questions: 'absurde-questions', famille: 'absurde-famille' };
 const lire = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const auHasard = t => t[Math.floor(Math.random() * t.length)];
@@ -34,13 +34,25 @@ export function tirerPrenom(recents, hasard = Math.random()) {
   return tirer(groupe, recents);
 }
 
+/* Pas que des animaux (Alexis, 08/12 : « j'ai peur que ça ne fasse pas très drôle d'avoir des animaux
+   systématiquement ; ce qui était drôle, c'était le niveau d'absurdité avec la surprise »). Chaque vidéo a une famille
+   (animal, objet, nature, ville) : on tire d'abord la famille, à parts égales, jamais la même que la dernière vidéo
+   tournée, puis une vidéo dans la famille. On ne sait donc jamais ce qui vient : une chèvre, une machine à laver, une
+   vague. */
+export function tirerVideo(restantes, derniere) {
+  const familles = [...new Set(restantes.map(v => v.famille || 'animal'))];
+  const autres = familles.filter(f => f !== derniere);
+  const f = auHasard(autres.length ? autres : familles);
+  return auHasard(restantes.filter(v => (v.famille || 'animal') === f));
+}
+
 export async function preparer() {
   const r = await fetch(new URL('./videos.json', import.meta.url).href + '?n=' + Date.now(), { cache: 'no-store' });
   const videos = (await r.json()).videos || [];
   const faites = lire(CLE.faites);
   const restantes = videos.filter(v => !faites.includes(v.id));
   const etat = {
-    video: restantes.length ? auHasard(restantes) : null,
+    video: restantes.length ? tirerVideo(restantes, lire(CLE.famille)[0]) : null,
     restantes: restantes.length,
     question: tirer(QUESTIONS, lire(CLE.questions)),
     nom: tirerPrenom(lire(CLE.noms)),
@@ -69,7 +81,10 @@ export async function telecharger(video, progres) {
 /** La demande apparaît : on la compte comme sortie (prénom et question), même s'il ne finit pas la vidéo. */
 export function montrer(etat) {
   etat.visible = true;
-  if (!etat.montree) { etat.montree = true; retenir(CLE.questions, etat.question, QUESTIONS.length); retenir(CLE.noms, etat.nom, 60); }
+  if (!etat.montree) {
+    etat.montree = true; retenir(CLE.questions, etat.question, QUESTIONS.length); retenir(CLE.noms, etat.nom, 60);
+    if (etat.video) ecrire(CLE.famille, [etat.video.famille || 'animal']);
+  }
 }
 export function cacher(etat) { etat.visible = false; }
 

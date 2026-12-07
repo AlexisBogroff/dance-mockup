@@ -1,4 +1,5 @@
-"""Ajoute des vidéos à la banque d'Absurde (videos.json) depuis des lignes « animal | ce qu'il fait | url_page | url_mp4 ».
+"""Ajoute des vidéos à la banque d'Absurde (videos.json) depuis des lignes « sujet | ce qu'il fait | url_page | url_mp4 [| famille] »
+(famille : animal, objet, nature ou ville ; animal par défaut).
 Chaque fichier est vérifié (réponse 200, vidéo, accès depuis une autre page) avant d'entrer. Usage :
 python3 -I ajouter-videos.py lignes.txt"""
 import json, re, sys, urllib.request, pathlib
@@ -11,8 +12,9 @@ banque["_lisez_moi"] = ("Banque des vidéos d'Absurde (OPT-1700). Uniquement des
 deja = {v["id"] for v in banque["videos"]}
 for ligne in open(sys.argv[1], encoding='utf-8'):
     morceaux = [m.strip() for m in ligne.split('|')]
-    if len(morceaux) != 4 or not morceaux[3].startswith('https://'): continue
-    animal, quoi, page, mp4 = morceaux
+    if len(morceaux) not in (4, 5) or not morceaux[3].startswith('https://'): continue
+    animal, quoi, page, mp4 = morceaux[:4]
+    famille = (morceaux[4] if len(morceaux) == 5 else 'animal').lower()
     m = re.search(r'-(\d+)/?$', page); vid = 'pexels-' + m.group(1) if m else mp4.rsplit('/', 1)[-1]
     if vid in deja: continue
     req = urllib.request.Request(mp4, method='HEAD', headers={'Origin': 'https://alexisbogroff.github.io', 'User-Agent': 'Mozilla/5.0'})
@@ -24,7 +26,7 @@ for ligne in open(sys.argv[1], encoding='utf-8'):
         ok, taille = False, 0
     if not ok:
         print('écartée', vid, mp4); continue
-    banque["videos"].append({"id": vid, "animal": animal, "quoi": quoi, "page": page, "mp4": mp4, "mo": taille})
+    banque["videos"].append({"id": vid, "famille": famille, "animal": animal, "quoi": quoi, "page": page, "mp4": mp4, "mo": taille})
     deja.add(vid); print('ajoutée', vid, animal, taille, 'Mo')
 chemin.write_text(json.dumps(banque, ensure_ascii=False, indent=1) + '\n')
 print(len(banque["videos"]), 'vidéos dans la banque')
