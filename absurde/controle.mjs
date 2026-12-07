@@ -46,14 +46,15 @@ await page.waitForFunction(() => !document.getElementById('studio').classList.co
 verifier(true, 'la vidéo tirée se charge seule et le studio s\'ouvre');
 await page.waitForTimeout(500);
 const centre = () => page.evaluate(() => { const c = document.getElementById('toile'); return [...c.getContext('2d').getImageData(c.width / 2, c.height * 0.3, 1, 1).data].slice(0, 3); });
-const estBleu = p => Math.abs(p[0] - 0x3D) < 12 && Math.abs(p[1] - 0x5C) < 12 && Math.abs(p[2] - 0xFF) < 12;
+// la carte : bleu nuit des posts d'Eoki (#0E143D), un peu éclairci par la lueur
+const estBleu = p => p[2] > 55 && p[2] < 150 && p[0] < 50 && p[1] < 65 && p[2] > p[0] + 30;
 verifier(!estBleu(await centre()), 'avant l\'enregistrement, la demande reste cachée (la surprise)');
 const demande = await page.evaluate(() => ABS && ABS.question + ' — ' + ABS.nom);
 verifier(!!demande, 'une demande et un prénom sont tirés : ' + demande);
 await page.click('#rec');
 await page.waitForFunction(() => S.rec, null, { timeout: 8000 });
 await page.waitForTimeout(300);
-verifier(estBleu(await centre()), 'l\'enregistrement démarre : la demande couvre l\'image, fond bleu d\'Eoki');
+verifier(estBleu(await centre()), 'l\'enregistrement démarre : la demande couvre l\'image, fond bleu nuit des posts d\'Eoki');
 if (process.argv[2]) await page.locator('#toile').screenshot({ path: process.argv[2] });
 await page.click('#lecture');
 await page.waitForTimeout(500);
@@ -61,7 +62,10 @@ verifier(!estBleu(await centre()), 'la vidéo lancée : la demande disparaît');
 await page.waitForTimeout(800);
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
-verifier(await page.isVisible('#faite'), 'à la fin : le bouton « Vidéo faite » et la source à recopier');
+verifier(await page.isVisible('#faite') && await page.isVisible('#miniature'), 'à la fin : « Vidéo faite », « Miniature » et la source à recopier');
+const mini = await page.evaluate(async () => { const f = await ABSM.miniature(ABS, MARQUE[0]); const i = await createImageBitmap(f); return [f.type, i.width, i.height]; });
+verifier(mini[0] === 'image/png' && mini[1] === 1080 && mini[2] === 1920, 'la miniature sort en PNG 1080 × 1920');
+if (process.argv[3]) { const b64 = await page.evaluate(async () => { const f = await ABSM.miniature(ABS, MARQUE[0]); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); }); (await import('node:fs')).writeFileSync(process.argv[3], Buffer.from(b64, 'base64')); }
 const nom = await page.evaluate(() => S.fichierSortie.name);
 verifier(/^eoki-absurde-/.test(nom), 'le fichier s\'appelle ' + nom);
 await page.click('#faite');

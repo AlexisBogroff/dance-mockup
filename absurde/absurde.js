@@ -69,9 +69,11 @@ export function marquerFaite(etat) {
   const f = lire(CLE.faites); if (!f.includes(etat.video.id)) f.push(etat.video.id); ecrire(CLE.faites, f);
 }
 
-/* La carte : fond bleu d'Eoki, la demande en Maize (le jaune de la charte), en gros, au milieu ; le prénom dessous, en
-   blanc, comme une signature. Peinte dans la toile, donc dans la vidéo enregistrée ; la caméra se peint par-dessus. */
-const BLEU = '#3D5CFF', MAIZE = '#F5B53D';
+/* La carte, dans le style des posts d'@eoki.app (Alexis, 08/12 : « ça ferait propre dans le profil ») : fond bleu nuit
+   (#0E143D) avec une lueur en haut à droite, la bulle d'Eoki, la demande en très gros, en gras italique blanc, alignée à
+   gauche, et le prénom dessous en lavande (#BCC6FA), comme une signature. Le texte tient dans le carré central 3:4 que
+   la grille du profil montre. Peinte dans la toile (donc dans la vidéo, la caméra par-dessus) et en miniature. */
+const NUIT = '#0E143D', LUEUR = '#2A3488', LAVANDE = '#BCC6FA';
 const POLICE = '"Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
 function couper(ctx, texte, largeur) {
   const out = []; let l = '';
@@ -82,26 +84,42 @@ function couper(ctx, texte, largeur) {
   if (l) out.push(l);
   return out;
 }
-export function peindre(ctx, etat, W, H) {
-  if (!etat || !etat.visible) return;
+export function peindreCarte(ctx, etat, W, H, bulle) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = BLEU; ctx.fillRect(0, 0, W, H);
-  const marge = W * 0.1, largeur = W - 2 * marge;
-  let taille = Math.round(Math.min(W, H) * 0.1), lignes;
-  // la plus grande taille qui tient en 6 lignes au plus
+  ctx.fillStyle = NUIT; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W * 0.8, H * 0.12, 0, W * 0.8, H * 0.12, Math.max(W, H) * 0.55);
+  g.addColorStop(0, LUEUR); g.addColorStop(1, 'rgba(14,20,61,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const marge = W * 0.09, largeur = W - 2 * marge;
+  const zoneH = Math.min(H, W * 4 / 3) * 0.78;       // le texte tient dans le 3:4 du profil
+  let taille = Math.round(W * 0.115), lignes, hNom, hBulle, total;
   for (;;) {
-    ctx.font = `700 ${taille}px ${POLICE}`;
-    lignes = couper(ctx, '“' + etat.question + '”', largeur);
-    if (lignes.length <= 6 || taille < 30) break;
-    taille = Math.round(taille * 0.9);
+    ctx.font = `italic 800 ${taille}px ${POLICE}`;
+    lignes = couper(ctx, etat.question, largeur);
+    hNom = taille * 0.62; hBulle = taille * 1.25;
+    total = hBulle * 1.35 + lignes.length * taille * 1.06 + hNom * 2;
+    if (total <= zoneH || taille < 30) break;
+    taille = Math.round(taille * 0.93);
   }
-  const inter = taille * 1.15, hTexte = lignes.length * inter, hNom = taille * 0.75;
-  let y = H * 0.42 - (hTexte + hNom * 1.6) / 2 + inter * 0.8;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = MAIZE;
-  for (const l of lignes) { ctx.fillText(l, W / 2, y); y += inter; }
-  ctx.font = `600 ${Math.round(hNom)}px ${POLICE}`; ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('— ' + etat.nom, W / 2, y + hNom * 0.6);
+  let y = H / 2 - total / 2;
+  if (bulle && bulle.complete && bulle.naturalWidth) ctx.drawImage(bulle, marge - hBulle * 0.06, y, hBulle * 176 / 146, hBulle);
+  y += hBulle * 1.35 + taille * 0.85;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#FFFFFF';
+  ctx.font = `italic 800 ${taille}px ${POLICE}`;
+  for (const l of lignes) { ctx.fillText(l, marge, y); y += taille * 1.06; }
+  ctx.font = `italic 600 ${Math.round(hNom)}px ${POLICE}`; ctx.fillStyle = LAVANDE;
+  ctx.fillText('— ' + etat.nom, marge, y + hNom * 0.7);
   ctx.restore();
+}
+export function peindre(ctx, etat, W, H, bulle) {
+  if (etat && etat.visible) peindreCarte(ctx, etat, W, H, bulle);
+}
+/** La miniature du Reel : la carte seule, sans caméra, en 1080 × 1920 PNG. */
+export async function miniature(etat, bulle) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+  peindreCarte(c.getContext('2d'), etat, 1080, 1920, bulle);
+  const b = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  const nom = 'miniature-' + etat.nom.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') + '.png';
+  return new File([b], nom, { type: 'image/png' });
 }

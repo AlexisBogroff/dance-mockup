@@ -275,6 +275,7 @@
     <button class="gros" id="monter" data-t="monter">En faire un Reel</button>
     <p class="petit" data-t="monterAide">Le montage coupe les blancs, garde les moments que tu choisis, nettoie ta voix et ajoute ta carte de fin. Ton analyse ne change pas.</p>
     <p class="petit" id="note-format"></p>
+    <button class="gros hidden" id="miniature">Miniature (la carte seule)</button>
     <button class="gros primary hidden" id="faite">Vidéo faite : la suivante</button>
     <p class="petit hidden" id="note-absurde"></p>
     <div class="reseaux">
@@ -372,7 +373,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '12';
+const VERSION = '13';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -817,7 +818,7 @@ function peindre() {
 
   // La caméra du coach, hors zoom, en miroir, dans son cadre de verre
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (ABS) ABSM.peindre(ctx, ABS, W, H);
+  if (ABS) ABSM.peindre(ctx, ABS, W, H, MARQUE[0]);
   peindreCamera();
   peindreMarque(W, H);
 }
@@ -1011,11 +1012,17 @@ function finir(type) {
   $('partager').classList.toggle('hidden', !peutPartager);
   if (!peutPartager) $('note-format').textContent = (M.partageAbsent + ' ' + $('note-format').textContent).trim();
   if (ABS && ABS.video) {
-    $('faite').classList.remove('hidden'); $('note-absurde').classList.remove('hidden');
+    $('faite').classList.remove('hidden'); $('miniature').classList.remove('hidden'); $('note-absurde').classList.remove('hidden');
     $('note-absurde').textContent = (FR ? 'Source, à recopier dans le texte du post : ' : 'Source, for the post text: ') + ABS.video.page;
   }
   $('resultat').classList.remove('hidden');
 }
+// La miniature : la carte seule, à choisir comme couverture du Reel (Instagram : « Modifier la couverture », depuis la pellicule)
+$('miniature').onclick = async () => {
+  const f = await ABSM.miniature(ABS, MARQUE[0]);
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+};
 $('faite').onclick = () => { if (ABS) ABSM.marquerFaite(ABS); location.reload(); };
 $('telecharger').onclick = () => {
   const a = document.createElement('a');
