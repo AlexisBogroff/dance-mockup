@@ -36,6 +36,10 @@ const base = `http://127.0.0.1:${serveur.address().port}`;
 
 let fautes = 0;
 const verifier = (ok, txt) => { console.log((ok ? '✓ ' : '✗ ') + txt); if (!ok) fautes++; };
+// la banque : que des animaux (OPT-1724 : « une voiture qui drifte, c'est trop tiré par les cheveux »)
+const banque = JSON.parse(readFileSync(path.join(racine, 'absurde/videos.json'), 'utf8')).videos;
+const pasAnimal = banque.filter(v => (v.famille || 'animal') !== 'animal').map(v => v.id);
+verifier(!pasAnimal.length, `la banque ne contient que des animaux (${banque.length} vidéos${pasAnimal.length ? ', hors sujet : ' + pasAnimal.join(', ') : ''})`);
 const navigateur = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const page = await navigateur.newPage({ viewport: { width: 390, height: 844 } });
 page.on('pageerror', e => { console.log('erreur de page :', e.message); fautes++; });

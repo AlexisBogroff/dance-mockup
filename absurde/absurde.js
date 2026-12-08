@@ -44,7 +44,9 @@ export function tirerPrenom(recents, hasard = Math.random()) {
    systématiquement ; ce qui était drôle, c'était le niveau d'absurdité avec la surprise »). Chaque vidéo a une famille
    (animal, objet, nature, ville) : on tire d'abord la famille, à parts égales, jamais la même que la dernière vidéo
    tournée, puis une vidéo dans la famille. On ne sait donc jamais ce qui vient : une chèvre, une machine à laver, une
-   vague. */
+   vague.
+   Revu le 08/12 (OPT-1724, « une voiture qui drifte, c'est trop tiré par les cheveux ») : la banque ne garde que des
+   animaux qui essaient de faire quelque chose ; le tirage par famille reste, sans effet tant qu'il n'y en a qu'une. */
 export function tirerVideo(restantes, derniere) {
   const familles = [...new Set(restantes.map(v => v.famille || 'animal'))];
   const autres = familles.filter(f => f !== derniere);

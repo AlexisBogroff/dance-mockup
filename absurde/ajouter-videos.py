@@ -1,5 +1,6 @@
 """Ajoute des vidéos à la banque d'Absurde (videos.json) depuis des lignes « sujet | ce qu'il fait | url_page | url_mp4 [| famille] »
-(famille : animal, objet, nature ou ville ; animal par défaut).
+Seulement des animaux qui essaient de faire quelque chose (sauter, attraper, grimper, ouvrir) : Alexis, 08/12, OPT-1724,
+« une voiture qui drifte, c'est trop tiré par les cheveux ». Une autre famille que « animal » est refusée.
 Chaque fichier est vérifié (réponse 200, vidéo, accès depuis une autre page) avant d'entrer. Usage :
 python3 -I ajouter-videos.py lignes.txt"""
 import json, re, sys, urllib.request, pathlib
@@ -7,7 +8,7 @@ ici = pathlib.Path(__file__).resolve().parent
 chemin = ici / 'videos.json'
 banque = json.loads(chemin.read_text()) if chemin.exists() else {"_lisez_moi": "", "videos": []}
 banque["_lisez_moi"] = ("Banque des vidéos d'Absurde (OPT-1700). Uniquement des banques libres de droits qui permettent l'usage "
-    "commercial (Pexels, Pixabay) : un animal, aucune personne reconnaissable, rien qui situe Alexis. Ajout : ajouter-videos.py. "
+    "commercial (Pexels, Pixabay) : un animal qui essaie de faire quelque chose (sauter, attraper, grimper), aucune personne reconnaissable, rien qui situe Alexis. Ajout : ajouter-videos.py. "
     "Une vidéo marquée « faite » sur l'appareil ne revient plus.")
 deja = {v["id"] for v in banque["videos"]}
 for ligne in open(sys.argv[1], encoding='utf-8'):
@@ -16,6 +17,7 @@ for ligne in open(sys.argv[1], encoding='utf-8'):
     animal, quoi, page, mp4 = morceaux[:4]
     famille = (morceaux[4] if len(morceaux) == 5 else 'animal').lower()
     m = re.search(r'-(\d+)/?$', page); vid = 'pexels-' + m.group(1) if m else mp4.rsplit('/', 1)[-1]
+    if famille != 'animal': print('refusée (pas un animal)', vid); continue
     if vid in deja: continue
     req = urllib.request.Request(mp4, method='HEAD', headers={'Origin': 'https://alexisbogroff.github.io', 'User-Agent': 'Mozilla/5.0'})
     try:

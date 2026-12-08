@@ -379,7 +379,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '22';
+const VERSION = '23';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -408,7 +408,7 @@ if (ABSURDE) {
   // drôles ; les vidéos de banque « ne sont pas drôles »). La banque reste en second choix, sans chargement d'office.
   $('choisir').textContent = FR ? 'Ta vidéo (pellicule)' : 'Your video';
   $('hasard').classList.remove('hidden');
-  if (!FR) $('hasard').textContent = 'A random video (stock bank)';
+  $('hasard').textContent = FR ? 'Un animal au hasard (banque)' : 'A random animal (stock bank)';
   if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; $('abandonner').textContent = 'Cancel: it will come back later'; }
 }
 reprendreFin().then(repris => {
