@@ -98,6 +98,15 @@ verifier(Math.abs(place - 0.8) < 0.05, 'la frise : en glissant vite, la vidéo s
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
 verifier(await page.isVisible('#faite') && !await page.isVisible('#miniature') && await page.isVisible('#note-absurde'), 'à la fin : « Vidéo faite » et la source à recopier, pas de « Miniature » (plus de carte)');
+// la miniature écrite après la prise (OPT-1724) : question et prénom tapés, aperçu en direct, PNG 1080 × 1920
+verifier(await page.isVisible('#bloc-mini'), 'à la fin : le bloc « La miniature » (question, prénom, thème)');
+await page.fill('#mini-question', 'Is my backflip too late on the landing?'); await page.fill('#mini-nom', 'Julia');
+await page.click('#mini-clair'); await page.waitForTimeout(300);
+const pxMini = await page.evaluate(() => [...document.getElementById('mini-apercu').getContext('2d').getImageData(40, 1800, 1, 1).data].slice(0, 3));
+const fMini = await page.evaluate(async () => { const f = await ABSM.miniature(etatMini()); const i = await createImageBitmap(f); return [f.name, i.width, i.height, etatMini().question]; });
+verifier(pxMini[0] > 225 && fMini[1] === 1080 && fMini[2] === 1920 && fMini[0] === 'miniature-julia.png' && /backflip/.test(fMini[3]),
+  `la miniature reprend la question et le prénom écrits, thème clair (${fMini.join(' ; ')} ; fond ${pxMini.join(',')})`);
+if (process.env.CAPTURES) await page.locator('#bloc-mini').screenshot({ path: process.env.CAPTURES + '/bloc-mini.png' });
 // sa voix est dans l'enregistrement (OPT-1724 : « je ne m'entends pas ») : la vidéo coupée, il ne reste que le micro (bip simulé)
 const voixRec = await page.evaluate(async () => { const b = await S.fichierSortie.arrayBuffer();
   const ac = new OfflineAudioContext(1, 48000, 48000); const d = await ac.decodeAudioData(b).catch(() => null); if (!d) return -1;

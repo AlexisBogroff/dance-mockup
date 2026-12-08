@@ -177,6 +177,16 @@
   }
   /* Recommencer la prise : bouton à texte, plus large que les ronds (OPT-1724) */
   #haut .groupe #reprise { width:auto; min-width:0; height:40px; padding:0 14px; gap:6px; white-space:nowrap; color:var(--red-t); background:var(--red-soft); }
+  /* La miniature remplie après la prise (OPT-1724) */
+  #bloc-mini { display:flex; flex-direction:column; gap:10px; width:100%; padding:14px; border-radius:20px; background:var(--pane); }
+  #bloc-mini.hidden { display:none; }
+  #bloc-mini .titre-mini { font-family:var(--sfd); font-weight:700; font-size:19px; margin:0; }
+  #bloc-mini textarea, #bloc-mini input { width:100%; box-sizing:border-box; font:inherit; font-size:17px; color:var(--t1); background:var(--surface);
+    border:1px solid var(--pane-strong); border-radius:14px; padding:12px 14px; resize:vertical; }
+  #bloc-mini .mini-themes { display:flex; gap:8px; }
+  #bloc-mini .mini-themes button { flex:1; height:44px; }
+  #bloc-mini .mini-themes button.on { background:var(--acc-soft); color:var(--acc-t); }
+  #mini-apercu { width:150px; height:auto; aspect-ratio:9/16; align-self:center; border-radius:12px; }
 </style>
 </head>
 <body>
@@ -285,6 +295,15 @@
     <p class="petit" data-t="monterAide">Le montage coupe les blancs, garde les moments que tu choisis, nettoie ta voix et ajoute ta carte de fin. Ton analyse ne change pas.</p>
     <p class="petit" id="note-format"></p>
     <button class="gros hidden" id="miniature">Miniature (la carte seule)</button>
+    <div id="bloc-mini" class="hidden">
+      <p class="titre-mini">La miniature</p>
+      <p class="petit">Écris la question que l'élève aurait posée, d'après ce que tu as dit, et son prénom.</p>
+      <textarea id="mini-question" rows="3" placeholder="Ex. : Is my backflip too late on the landing?"></textarea>
+      <input id="mini-nom" type="text" placeholder="Prénom (ex. : Julia)" autocomplete="off">
+      <div class="mini-themes"><button id="mini-fonce" class="on">Bleu nuit</button><button id="mini-clair">Clair</button></div>
+      <canvas id="mini-apercu" width="1080" height="1920"></canvas>
+      <button class="gros primary" id="mini-telecharger">Télécharger la miniature</button>
+    </div>
     <button class="gros primary hidden" id="faite">Vidéo faite : la suivante</button>
     <button class="gros hidden" id="abandonner">Annuler : elle reviendra plus tard</button>
     <p class="petit hidden" id="note-absurde"></p>
@@ -383,7 +402,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '24';
+const VERSION = '25';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -1100,7 +1119,39 @@ function afficherResultat() {
     $('abandonner').classList.remove('hidden');
     $('note-absurde').textContent = (FR ? 'Source, à recopier dans le texte du post : ' : 'Source, for the post text: ') + ABS.video.page;
   }
+  $('bloc-mini').classList.toggle('hidden', !ABSURDE);
+  if (ABSURDE) dessinerMini();
   $('resultat').classList.remove('hidden');
+}
+/* La miniature écrite après la prise (Alexis, 08/12, OPT-1724) : plus de demande tirée au hasard ; c'est lui qui écrit,
+   une fois la vidéo faite, la question que l'élève aurait posée d'après ce qu'il a dit, et le prénom. Même carte
+   qu'avant (absurde.js, peindreCarte : texte blanc sur bleu nuit, ou l'inverse, prénom dessous), aperçu en direct,
+   PNG 1080 × 1920 à mettre en couverture du Reel. Les champs se gardent sur l'appareil jusqu'à la vidéo suivante. */
+const CLE_MINI = 'absurde-miniature';
+const mini = (() => { try { return JSON.parse(localStorage.getItem(CLE_MINI) || 'null') || {}; } catch (e) { return {}; } })();
+mini.theme = mini.theme || 'fonce';
+function etatMini() { return { question: $('mini-question').value.trim() || ($('mini-question').placeholder.replace(/^Ex\. : /, '')), nom: $('mini-nom').value.trim() || 'Julia', theme: mini.theme }; }
+async function dessinerMini() {
+  if (!ABSURDE) return;
+  mini.question = $('mini-question').value; mini.nom = $('mini-nom').value;
+  try { localStorage.setItem(CLE_MINI, JSON.stringify(mini)); } catch (e) {}
+  ABSM = ABSM || await import('../absurde/absurde.js');
+  try { await document.fonts.load('italic 800 60px "Bricolage Grotesque"'); } catch (e) {}
+  const c = $('mini-apercu'); ABSM.peindreCarte(c.getContext('2d'), etatMini(), c.width, c.height, null);
+  $('mini-fonce').classList.toggle('on', mini.theme === 'fonce'); $('mini-clair').classList.toggle('on', mini.theme === 'clair');
+}
+if (ABSURDE) {
+  $('mini-question').value = mini.question || ''; $('mini-nom').value = mini.nom || '';
+  $('mini-question').oninput = $('mini-nom').oninput = dessinerMini;
+  $('mini-fonce').onclick = () => { mini.theme = 'fonce'; dessinerMini(); };
+  $('mini-clair').onclick = () => { mini.theme = 'clair'; dessinerMini(); };
+  $('mini-telecharger').onclick = async () => {
+    if (!$('mini-question').value.trim()) { $('mini-question').focus(); return; }
+    await dessinerMini();
+    const f = await ABSM.miniature(etatMini());
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+  };
 }
 // La miniature : la carte seule, à choisir comme couverture du Reel (Instagram : « Modifier la couverture », depuis la pellicule)
 $('miniature').onclick = async () => {
@@ -1108,7 +1159,7 @@ $('miniature').onclick = async () => {
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
 };
-$('faite').onclick = async () => { if (ABS) ABSM.marquerFaite(ABS); await oublierFin(); location.reload(); };
+$('faite').onclick = async () => { if (ABS) ABSM.marquerFaite(ABS); try { localStorage.removeItem(CLE_MINI); } catch (e) {} await oublierFin(); location.reload(); };
 /* Annuler (Alexis, 08/12, OPT-1724 : « tournée la nuit, dans le noir ; je veux juste annuler et en tourner une autre ») :
    l'enregistrement est oublié, la vidéo n'est PAS marquée faite (elle reviendra au hasard), et on revient à l'accueil
    d'Absurde. Le prénom et la demande déjà montrés restent retenus, comme pour une vidéo abandonnée en cours. */
