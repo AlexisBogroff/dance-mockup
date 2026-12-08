@@ -378,7 +378,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '19';
+const VERSION = '20';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -549,6 +549,10 @@ async function allumerCamera() {
     // NotReadable / Abort : la caméra existe et est autorisée, mais une autre app la tient (un appel, le plus souvent)
     montrerInfo(/NotReadable|Abort|TrackStart/.test(S.camErreur || '') ? M.appel : M.camRefus, 10000);
   }
+  // Sur iPhone, un son de page créé AVANT l'ouverture du micro ne reçoit rien du micro (Alexis, 08/12, OPT-1724 : « je ne
+  // m'entends pas » dans la vidéo enregistrée ; le micro seul, enregistré à part, marchait). La vidéo n'y est jamais encore
+  // reliée ici (brancherVideo attend S.camPret) : on le refait à neuf, après le micro. Il repart au prochain toucher.
+  if (audio && S.camFlux && !videoBranchee) { audio.onstatechange = null; try { audio.close(); } catch (e) {} audio = null; micBranche = false; }
   S.camPret = true; preparerAudio(); brancherMicro(); brancherVideo();
   majCam();
 }

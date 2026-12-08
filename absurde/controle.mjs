@@ -67,7 +67,7 @@ const familles = await page.evaluate(() => { const vs = ['animal', 'objet', 'nat
   for (let i = 0; i < 2000; i++) { const v = ABSM.tirerVideo(vs, der); n[v.famille] = (n[v.famille] || 0) + 1; if (v.famille === der) suite++; der = v.famille; }
   return { n, suite }; });
 verifier(familles.suite === 0 && Object.values(familles.n).every(x => x > 400), `les familles tournent (${JSON.stringify(familles.n)}), jamais deux fois la même de suite`);
-await page.evaluate(() => { ABS.theme = 'fonce'; });
+await page.evaluate(() => { ABS.theme = 'fonce'; SON.coupe = true; majSon(); });
 await page.click('#rec');
 await page.waitForFunction(() => S.rec, null, { timeout: 8000 });
 await page.waitForTimeout(300);
@@ -83,6 +83,11 @@ verifier(Math.abs(place - 0.8) < 0.05, 'la frise : en glissant vite, la vidéo s
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
 verifier(await page.isVisible('#faite') && await page.isVisible('#miniature'), 'à la fin : « Vidéo faite », « Miniature » et la source à recopier');
+// sa voix est dans l'enregistrement (OPT-1724 : « je ne m'entends pas ») : la vidéo coupée, il ne reste que le micro (bip simulé)
+const voixRec = await page.evaluate(async () => { const b = await S.fichierSortie.arrayBuffer();
+  const ac = new OfflineAudioContext(1, 48000, 48000); const d = await ac.decodeAudioData(b).catch(() => null); if (!d) return -1;
+  const x = d.getChannelData(0); let m = 0; for (let i = Math.floor(x.length * 0.1); i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return m; });
+verifier(voixRec > 0.02, 'la voix est dans l\'enregistrement (crête ' + voixRec.toFixed(3) + ')');
 const mini = await page.evaluate(async () => { const f = await ABSM.miniature(ABS); const i = await createImageBitmap(f); return [f.type, i.width, i.height]; });
 verifier(mini[0] === 'image/png' && mini[1] === 1080 && mini[2] === 1920, 'la miniature sort en PNG 1080 × 1920');
 const clair = await page.evaluate(async () => { ABS.theme = 'clair'; const f = await ABSM.miniature(ABS); ABS.theme = 'fonce';
@@ -124,6 +129,10 @@ await page.click('#rec'); await page.waitForFunction(() => S.rec, null, { timeou
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
 verifier(await page.isVisible('#abandonner') && await page.isVisible('#faite'), 'à la fin d\'un enregistrement non repris aussi : « Vidéo faite » et « Annuler »');
+// par « Charger une vidéo », le son de la page naît avant le micro : il est refait après, et la voix est bien là (OPT-1724)
+const voix2 = await page.evaluate(async () => { const d = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(await S.fichierSortie.arrayBuffer()).catch(() => null);
+  if (!d) return -1; const x = d.getChannelData(0); let m = 0; for (let i = Math.floor(x.length * 0.1); i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return m; });
+verifier(voix2 > 0.02, 'après « Charger une vidéo » aussi, la voix est dans l\'enregistrement (crête ' + voix2.toFixed(3) + ')');
 await page.click('#faite');
 await page.waitForLoadState('load');
 await page.waitForFunction(() => /faites|done/.test(document.getElementById('erreur').textContent), null, { timeout: 15000 });
