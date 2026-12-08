@@ -18,6 +18,8 @@ OptimalFlow, ticket OPT-1117.
   plus qu'un second bouton, sans chargement d'office. Une personne filmée ou l'auteur du film donne son « oui » écrit.
   La banque ne contient plus que des **animaux qui essaient de faire quelque chose** (32 vidéos, 1 à 15 Mo) ; `ajouter-videos.py`
   refuse une autre famille et le contrôle le vérifie.
+  **Recommencer la prise** (même ticket, Analyse POV et Absurde) : en pleine prise (bouton rouge en haut, touche R), la prise
+  est jetée et le décompte repart, vidéo au début ; sur l'écran de fin, « Recommencer la prise (même vidéo) ».
   Pas une copie : `absurde/` renvoie sur `pov/?absurde=1`, et `absurde/absurde.js` ajoute la vidéo tirée au hasard
   dans `absurde/videos.json` (Pexels, jamais une vidéo marquée faite), une demande d'« élève » et un prénom tirés de
   `absurde/questions.js` en évitant les derniers sortis, la carte (style des posts d’@eoki.app, thème clair ou foncé tiré au hasard ; prénoms tirés selon leur fréquence, occidentaux surtout) qui s’affiche au démarrage de

@@ -175,6 +175,8 @@
     #haut, #bas { padding-left:8px; padding-right:8px; }
     #commandes { gap:6px; }
   }
+  /* Recommencer la prise : bouton à texte, plus large que les ronds (OPT-1724) */
+  #haut .groupe #reprise { width:auto; min-width:0; height:40px; padding:0 14px; gap:6px; white-space:nowrap; color:var(--red-t); background:var(--red-soft); }
 </style>
 </head>
 <body>
@@ -199,6 +201,7 @@
    <div class="g">
     <div class="groupe">
       <button class="rond" id="retour" title="Autre vidéo" aria-label="Autre vidéo"><svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="hidden" id="reprise" title="Jeter cette prise et recommencer au début (R)" aria-label="Recommencer la prise"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Recommencer</span></button>
     </div>
     <span class="marque petite"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
    </div>
@@ -275,6 +278,7 @@
     <span class="marque petite"><svg class="marque-logo" viewBox="-8 -6 176 146" aria-hidden="true"><g transform="translate(10.249 -1.17) scale(0.872)"><path fill="#4D6BFF" d="M66 16H94C132.88 16 148 31.12 148 70V68C148 106.88 132.88 122 94 122H124Q125 138.8 128 150Q99.8 137.4 80 122H66C27.12 122 12 106.88 12 68V70C12 31.12 27.12 16 66 16Z"/><g transform="translate(11.245 0) skewX(-9)"><rect x="55.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/><rect x="89.5" y="50" width="15" height="42" rx="7.5" fill="#FFFFFF"/></g></g></svg><svg class="nom-marque" viewBox="0 0 180 102" role="img" aria-label="Eoki"><path stroke="currentColor" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0) skewX(-9)" d="M47 14 Q31 11 15 13 Q13 54 15 95 Q31 97 49 93 M16 53 Q28 51 40 54 M86 47 C80 44 66 44 62 58 C58 72 62 95 80 96 C95 96 100 80 99 66 C98 54 92 45 80 45 M117 6 Q115 52 117 95 M142 46 Q129 60 118 71 Q134 82 150 97 M160 48 Q159 72 160 95"/><circle class="nom-marque-point" cx="165.1" cy="28" r="9"/></svg><span class="marque-tools">Tools</span></span>
     <h1 data-t="pret">Ta vidéo est prête</h1>
     <video id="apercu" controls playsinline></video>
+    <button class="gros" id="recommencer">Recommencer la prise (même vidéo)</button>
     <button class="gros primary" id="partager" data-t="partager">Partager</button>
     <button class="gros" id="telecharger" data-t="telecharger">Télécharger</button>
     <button class="gros" id="monter" data-t="monter">En faire un Reel</button>
@@ -379,7 +383,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '23';
+const VERSION = '24';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -411,14 +415,18 @@ if (ABSURDE) {
   $('hasard').textContent = FR ? 'Un animal au hasard (banque)' : 'A random animal (stock bank)';
   if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; $('abandonner').textContent = 'Cancel: it will come back later'; }
 }
-reprendreFin().then(repris => {
+const RECHARGER = 'absurde-recharger';
+const aRecharger = (() => { try { return JSON.parse(sessionStorage.getItem(RECHARGER) || 'null'); } catch (e) { return null; } })();
+sessionStorage.removeItem(RECHARGER);
+if (aRecharger && aRecharger.video) chargerAbsurde(aRecharger);
+else reprendreFin().then(repris => {
   if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE && !!ABS); }
 });
-async function chargerAbsurde() {
+async function chargerAbsurde(meme) {
   $('hasard').disabled = true;
   try {
     ABSM = ABSM || await import('../absurde/absurde.js');
-    ABS = await ABSM.preparer();
+    ABS = meme || await ABSM.preparer();
     if (!ABS.video) { $('erreur').textContent = FR ? 'Toutes les vidéos sont faites : demande-en d\'autres à Claude.' : 'All videos are done.'; return; }
     $('erreur').textContent = FR ? 'Chargement de la vidéo…' : 'Loading the video…';
     const f = await ABSM.telecharger(ABS.video, x => { $('erreur').textContent = (FR ? 'Chargement de la vidéo… ' : 'Loading the video… ') + Math.round(x * 100) + ' %'; });
@@ -810,6 +818,7 @@ addEventListener('keydown', e => {
   else if (k === '-') zoomer(S.z / 1.5);
   else if (k === '0') zoomReset();
   else if (k === 'm' || k === 'M') basculerSon();
+  else if ((k === 'r' || k === 'R') && S.rec) $('reprise').click();
   else if (k === 'Escape') fermerPalette();
   else if (k === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); S.traits.pop(); }
 });
@@ -976,17 +985,38 @@ async function demarrer() {
   const type = typeSortie();
   S.morceaux = [];
   S.rec = new MediaRecorder(flux, { mimeType: type || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 });
+  // Le rideau tombe AVANT la première image enregistrée (sinon la vidéo, et sa couverture, commençaient sur le rideau)
+  if (ABS) { L.pause(); ABSM.montrer(ABS); await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); }
   S.rec.ondataavailable = e => e.data.size && S.morceaux.push(e.data);
-  S.rec.onstop = () => finir(S.rec.mimeType || type);
+  S.rec.onstop = () => { if (S.jeter) { S.jeter = false; repartir(); } else finir(S.rec.mimeType || type); };
   S.rec.start(1000);
-  if (ABS) { L.pause(); ABSM.montrer(ABS); }
   enregistrerVoix();
   S.recDebut = Date.now();
   S.journal = { v: 1, pas: 0.1, t0: performance.now(), voix: [], dessin: [], lecture: [] };
   $('rec').classList.add('encours'); $('rec-txt').textContent = T.terminer || 'Terminer';
   $('chrono').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = true));
+  $('retour').classList.add('hidden'); $('reprise').classList.remove('hidden');
 }
+/* Recommencer la prise (Alexis, 08/12, OPT-1724 : « un bouton retry ; en anglais ça va être très dur, c'est ce qui casse
+   le naturel »). Pendant l'enregistrement, « Recommencer » jette la prise en cours (rien n'est gardé), remet la vidéo au
+   début et relance le décompte. Sur l'écran de fin, « Recommencer la prise » fait de même avec la prise finie. Vaut pour
+   Analyse POV et Absurde (même code). */
+function remettreStudio() {
+  S.rec = null; $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
+  $('chrono').classList.add('hidden'); $('reprise').classList.add('hidden'); $('retour').classList.remove('hidden');
+  ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = false));
+  L.pause(); L.aller(0); S.traits = [];
+}
+function repartir() { remettreStudio(); demarrer(); }
+if (!FR) { $('reprise').querySelector('span').textContent = 'Retry'; $('recommencer').textContent = 'Retry the take (same video)'; }
+$('reprise').onclick = () => {
+  if (!S.rec) return;
+  S.jeter = true;
+  if (S.recVoix && S.recVoix.state !== 'inactive') S.recVoix.stop();
+  S.recVoix = null;
+  if (S.rec.state !== 'inactive') S.rec.stop(); else { S.jeter = false; repartir(); }
+};
 /* Le micro seul, enregistré à côté (Alexis, 06/12 : les sous-titres disaient « n'importe quoi ») : sans la musique de la
    vidéo commentée, la reconnaissance de sa voix dans Montage entend bien mieux. Il ne sert qu'aux sous-titres et au
    choix des temps forts ; il reste sur l'appareil et le son du Reel reste celui de l'analyse. */
@@ -1026,7 +1056,7 @@ function finir(type) {
   S.fichierSortie = new File([blob], `eoki-${ABSURDE ? 'absurde' : 'analyse-pov'}-${date}.${mp4 ? 'mp4' : 'webm'}`, { type: blob.type });
   S.rec = null;
   $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
-  $('chrono').classList.add('hidden');
+  $('chrono').classList.add('hidden'); $('reprise').classList.add('hidden'); $('retour').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = false));
   afficherResultat();
   garderFin();
@@ -1058,6 +1088,7 @@ async function reprendreFin() {
 }
 async function oublierFin() { try { const { effacer } = await import('../commun/passage.js'); await effacer(CLE_FIN); } catch (e) {} }
 function afficherResultat() {
+  $('recommencer').classList.toggle('hidden', !!S.repris && !(ABS && ABS.video));
   const mp4 = /mp4/.test(S.fichierSortie.type);
   $('apercu').src = URL.createObjectURL(S.fichierSortie);
   $('note-format').textContent = mp4 ? '' : M.webm;
@@ -1107,6 +1138,13 @@ document.querySelectorAll('.reseaux button').forEach(b => b.onclick = async () =
 });
 // Repris après une sortie de l'outil, la vidéo d'origine n'est plus là : le bouton devient « Nouvelle vidéo » (Analyse
 // POV) ; dans Absurde, on passe à la suite par « Vidéo faite ».
+// Repris après une sortie de l'outil, la vidéo de banque se recharge (même vidéo) ; sa propre vidéo n'est plus là :
+// « Recommencer » est caché, « Nouvelle vidéo » reste.
+$('recommencer').onclick = async () => {
+  await oublierFin();
+  if (S.repris) { sessionStorage.setItem(RECHARGER, JSON.stringify(ABS)); location.reload(); return; }
+  $('apercu').pause(); $('resultat').classList.add('hidden'); remettreStudio();
+};
 $('refaire').onclick = async () => {
   if (S.repris) { await oublierFin(); location.reload(); return; }
   $('apercu').pause(); $('resultat').classList.add('hidden');

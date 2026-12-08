@@ -148,6 +148,34 @@ verifier(await page.isVisible('#abandonner') && await page.isVisible('#faite'), 
 const voix2 = await page.evaluate(async () => { const d = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(await S.fichierSortie.arrayBuffer()).catch(() => null);
   if (!d) return -1; const x = d.getChannelData(0); let m = 0; for (let i = Math.floor(x.length * 0.1); i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return m; });
 if (voix2 === -1) console.log('… décodage du son impossible cette fois (Chrome, rare) : contrôle de la voix sauté'); else verifier(voix2 > 0.02, 'au second tirage aussi, la voix est dans l\'enregistrement (crête ' + voix2.toFixed(3) + ')');
+// « Recommencer » (OPT-1724) : sur l'écran de fin, puis en pleine prise
+// la vidéo enregistrée ne commence pas sur le rideau (première image = la vidéo, pas le fond du thème)
+const debut = await page.evaluate(async () => { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(S.fichierSortie);
+  await new Promise(ok => { v.onloadeddata = ok; setTimeout(ok, 3000); }); v.currentTime = 0.05; await new Promise(ok => { v.onseeked = ok; setTimeout(ok, 2000); });
+  const c = document.createElement('canvas'); c.width = 60; c.height = 100; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 60, 100);
+  const d = x.getImageData(0, 0, 60, 100).data; let pareils = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 241) + Math.abs(d[i+1] - 243) + Math.abs(d[i+2] - 253) < 30 || Math.abs(d[i] - 14) + Math.abs(d[i+1] - 20) + Math.abs(d[i+2] - 61) < 30) pareils++;
+  if (window.__img === undefined) { const c2 = document.createElement('canvas'); c2.width = 180; c2.height = 320; c2.getContext('2d').drawImage(v, 0, 0, 180, 320); window.__img = c2.toDataURL(); }
+  return pareils / (d.length / 4); });
+if (process.env.CAPTURES) (await import('node:fs')).writeFileSync(process.env.CAPTURES + '/debut.png', Buffer.from((await page.evaluate(() => window.__img)).split(',')[1], 'base64'));
+verifier(debut < 0.6, 'la vidéo enregistrée commence sur la vidéo, pas sur le rideau (' + Math.round(debut * 100) + ' % de fond de rideau)');
+if (process.env.CAPTURES) { await page.setViewportSize({ width: 375, height: 667 }); await page.screenshot({ path: process.env.CAPTURES + '/fin.png' }); }
+await page.click('#recommencer');
+await page.waitForTimeout(400);
+const apresRe = await page.evaluate(() => ({ studio: !document.getElementById('studio').classList.contains('hidden'),
+  resultat: !document.getElementById('resultat').classList.contains('hidden'), t: L.t(), meme: ABS && ABS.video && ABS.video.id }));
+verifier(apresRe.studio && !apresRe.resultat && apresRe.t < 0.2 && apresRe.meme === 'essai-1', 'écran de fin, « Recommencer la prise » : retour au studio, même vidéo, au début (' + JSON.stringify(apresRe) + ')');
+await page.click('#rec'); await page.waitForFunction(() => S.rec, null, { timeout: 8000 });
+verifier(await page.waitForSelector('#reprise', { state: 'visible', timeout: 3000 }).then(() => true, () => false), 'pendant la prise, le bouton « Recommencer » est là');
+if (process.env.CAPTURES) await page.screenshot({ path: process.env.CAPTURES + '/studio-prise.png' });
+const premiere = await page.evaluate(() => S.rec);
+await page.click('#lecture'); await page.waitForTimeout(1200);
+await page.click('#reprise');
+await page.waitForFunction(p => S.rec && S.rec !== p && S.rec.state === 'recording', premiere, { timeout: 10000 }).catch(() => {});
+const relance = await page.evaluate(p => ({ neuve: !!S.rec && S.rec !== p, fin: !document.getElementById('resultat').classList.contains('hidden'), t: L.t(), enPause: L.enPause() }), premiere);
+verifier(relance.neuve && !relance.fin && relance.t < 0.3 && relance.enPause, 'en pleine prise, « Recommencer » jette la prise et en relance une neuve, vidéo au début (' + JSON.stringify(relance) + ')');
+await page.waitForTimeout(2500); await page.click('#rec');
+await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
+verifier(await page.isVisible('#faite'), 'la prise refaite se termine normalement');
 await page.click('#faite');
 await page.waitForLoadState('load');
 await page.waitForTimeout(800); await page.click('#hasard');
@@ -155,5 +183,13 @@ await page.waitForFunction(() => /faites|done/.test(document.getElementById('err
 verifier(true, 'la vidéo faite ne revient plus (banque vide : « Toutes les vidéos sont faites »)');
 const memo = await page.evaluate(() => localStorage.getItem('absurde-famille'));
 verifier(!!memo, 'la famille de la dernière vidéo est retenue (la suivante en change) : ' + memo);
+// « Recommencer » après une réouverture : la vidéo de banque se recharge (même vidéo), le studio s'ouvre
+const p2 = await navigateur.newPage({ viewport: { width: 390, height: 844 } });
+p2.on('pageerror', e => { console.log('erreur de page :', e.message); fautes++; });
+await p2.goto(base + '/pov/?absurde=1');
+await p2.evaluate(() => sessionStorage.setItem('absurde-recharger', JSON.stringify({ video: { id: 'essai-1', famille: 'animal', page: 'https://example.org/essai', mp4: '/essai.mp4' }, question: 'q', nom: 'n', theme: 'fonce', visible: false, montree: true })));
+await p2.reload();
+await p2.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
+verifier(await p2.evaluate(() => ABS.video.id === 'essai-1' && !sessionStorage.getItem('absurde-recharger')), 'après réouverture, « Recommencer la prise » recharge la même vidéo de banque');
 await navigateur.close(); serveur.close();
 process.exit(fautes ? 1 : 0);
