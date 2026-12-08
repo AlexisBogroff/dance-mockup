@@ -186,6 +186,7 @@
     <h1 data-t="titre">Analyse POV</h1>
     <p data-t="intro">Importe une vidéo de toi, puis commente-la face caméra : tu dessines, tu zoomes, tu ralentis. À la fin, tu exportes et tu partages.</p>
     <button class="gros primary" id="choisir" data-t="choisir">Choisir une vidéo</button>
+    <button class="gros hidden" id="hasard">Une vidéo au hasard (banque)</button>
     <input type="file" id="fichier" accept="video/*" class="hidden">
     <div class="erreur" id="erreur"></div>
     <p class="petit"><span data-t="prive">Rien n'est envoyé : la vidéo et l'enregistrement restent sur ton appareil.</span> <span id="version"></span></p>
@@ -378,7 +379,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '21';
+const VERSION = '22';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -401,20 +402,20 @@ if (ABSURDE) {
   document.title = 'Eoki Tools · Absurde';
   document.querySelector('#accueil h1').textContent = 'Absurde';
   document.querySelector('#accueil [data-t="intro"]').textContent = FR
-    ? "La vidéo est choisie pour toi, cachée jusqu'à ce que tu lances l'enregistrement : tu la découvres en direct, tu vois à quel sport elle te fait penser, puis tu lances Play."
-    : 'The video is picked for you and stays hidden until you start recording: discover it live, see which sport it reminds you of, then press Play.';
-  $('choisir').textContent = FR ? 'Charger une vidéo' : 'Load a video';
+    ? "Prends une scène déjà drôle (une chute, une farce, un animal qui vole quelque chose) et analyse-la comme un geste de sport, très sérieusement. Si quelqu'un d'autre y apparaît ou l'a filmée, il faut son « oui, tu peux la publier » écrit."
+    : 'Pick a scene that is already funny (a fall, a prank, an animal stealing something) and analyse it like a sports move, very seriously.';
+  // La scène drôle vient de lui (Alexis, 08/12, OPT-1724 : ses deux vidéos réussies étaient des scènes filmées par lui, déjà
+  // drôles ; les vidéos de banque « ne sont pas drôles »). La banque reste en second choix, sans chargement d'office.
+  $('choisir').textContent = FR ? 'Ta vidéo (pellicule)' : 'Your video';
+  $('hasard').classList.remove('hidden');
+  if (!FR) $('hasard').textContent = 'A random video (stock bank)';
   if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; $('abandonner').textContent = 'Cancel: it will come back later'; }
 }
-// Après « Annuler » (OPT-1724), on reste sur l'accueil d'Absurde : il tire la vidéo suivante quand il est prêt.
-const ACCUEIL_ABSURDE = 'absurde-accueil';
-const resterAccueil = sessionStorage.getItem(ACCUEIL_ABSURDE); sessionStorage.removeItem(ACCUEIL_ABSURDE);
 reprendreFin().then(repris => {
-  if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE); return; }
-  if (ABSURDE && !resterAccueil) chargerAbsurde();
+  if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE && !!ABS); }
 });
 async function chargerAbsurde() {
-  $('choisir').disabled = true;
+  $('hasard').disabled = true;
   try {
     ABSM = ABSM || await import('../absurde/absurde.js');
     ABS = await ABSM.preparer();
@@ -424,13 +425,14 @@ async function chargerAbsurde() {
     S.fichier = f; S.secours = false; S.source = 'fichier'; S.essais = [];
     installerVideo(0);
   } catch (e) {
-    $('erreur').textContent = (FR ? 'La vidéo ne se charge pas (' : 'The video does not load (') + (e.message || e.name) + (FR ? '). Touche « Charger une vidéo ».' : '). Tap “Load a video”.');
-  } finally { $('choisir').disabled = false; }
+    $('erreur').textContent = (FR ? 'La vidéo ne se charge pas (' : 'The video does not load (') + (e.message || e.name) + (FR ? '). Touche « Une vidéo au hasard ».' : '). Tap “A random video”.');
+  } finally { $('hasard').disabled = false; }
 }
 // Le son de la page se prépare dès ce toucher : il tourne déjà quand la vidéo arrive (voir brancherVideo)
 // Dans Absurde, le bouton tire une vidéo de la banque ; ailleurs, il ouvre la photothèque (OPT-1724 : il ouvrait la
 // photothèque dans Absurde aussi, cette ligne écrasant la précédente).
-$('choisir').onclick = () => { preparerAudio(); if (ABSURDE) chargerAbsurde(); else $('fichier').click(); };
+$('choisir').onclick = () => { preparerAudio(); $('fichier').click(); };
+$('hasard').onclick = () => { preparerAudio(); chargerAbsurde(); };
 $('fichier').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = '';
@@ -1079,7 +1081,7 @@ $('faite').onclick = async () => { if (ABS) ABSM.marquerFaite(ABS); await oublie
 /* Annuler (Alexis, 08/12, OPT-1724 : « tournée la nuit, dans le noir ; je veux juste annuler et en tourner une autre ») :
    l'enregistrement est oublié, la vidéo n'est PAS marquée faite (elle reviendra au hasard), et on revient à l'accueil
    d'Absurde. Le prénom et la demande déjà montrés restent retenus, comme pour une vidéo abandonnée en cours. */
-$('abandonner').onclick = async () => { await oublierFin(); sessionStorage.setItem(ACCUEIL_ABSURDE, '1'); location.reload(); };
+$('abandonner').onclick = async () => { await oublierFin(); location.reload(); };
 $('telecharger').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(S.fichierSortie); a.download = S.fichierSortie.name;

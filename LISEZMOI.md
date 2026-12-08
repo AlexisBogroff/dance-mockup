@@ -14,6 +14,8 @@ OptimalFlow, ticket OPT-1117.
 - `absurde/` : **Absurde** (OPT-1700, 08/12), pour la série d'Alexis (l'« expert » très sérieux qui analyse un animal).
   **Depuis OPT-1724 (08/12), plus de demande d'élève** (`DEMANDE = false` dans `absurde.js`) : la vidéo, cachée jusqu'à
   l'enregistrement, apparaît seule et Alexis choisit lui-même le sport qu'elle lui évoque ; plus de « Miniature ».
+  **Sa vidéo d'abord** (même ticket) : l'accueil ouvre la pellicule (« Ta vidéo ») ; la banque Pexels, « pas drôle », n'est
+  plus qu'un second bouton, sans chargement d'office. Une personne filmée ou l'auteur du film donne son « oui » écrit.
   Pas une copie : `absurde/` renvoie sur `pov/?absurde=1`, et `absurde/absurde.js` ajoute la vidéo tirée au hasard
   dans `absurde/videos.json` (Pexels, jamais une vidéo marquée faite), une demande d'« élève » et un prénom tirés de
   `absurde/questions.js` en évitant les derniers sortis, la carte (style des posts d’@eoki.app, thème clair ou foncé tiré au hasard ; prénoms tirés selon leur fréquence, occidentaux surtout) qui s’affiche au démarrage de
