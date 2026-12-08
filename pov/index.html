@@ -281,6 +281,7 @@
     <p class="petit" id="note-format"></p>
     <button class="gros hidden" id="miniature">Miniature (la carte seule)</button>
     <button class="gros primary hidden" id="faite">Vidéo faite : la suivante</button>
+    <button class="gros hidden" id="abandonner">Annuler : elle reviendra plus tard</button>
     <p class="petit hidden" id="note-absurde"></p>
     <div class="reseaux">
       <button data-url="https://www.instagram.com/">Instagram</button>
@@ -377,7 +378,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '18';
+const VERSION = '19';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -403,12 +404,14 @@ if (ABSURDE) {
     ? "La vidéo et la demande de l'élève sont choisies pour toi. La demande s'affiche quand tu lances l'enregistrement ; lance la vidéo quand tu as fini de la lire."
     : 'The video and the student request are picked for you. The request appears when you start recording; play the video when you are done reading it.';
   $('choisir').textContent = FR ? 'Charger une vidéo' : 'Load a video';
-  $('choisir').onclick = () => { preparerAudio(); chargerAbsurde(); };
-  if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; }
+  if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; $('abandonner').textContent = 'Cancel: it will come back later'; }
 }
+// Après « Annuler » (OPT-1724), on reste sur l'accueil d'Absurde : il tire la vidéo suivante quand il est prêt.
+const ACCUEIL_ABSURDE = 'absurde-accueil';
+const resterAccueil = sessionStorage.getItem(ACCUEIL_ABSURDE); sessionStorage.removeItem(ACCUEIL_ABSURDE);
 reprendreFin().then(repris => {
   if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE); return; }
-  if (ABSURDE) chargerAbsurde();
+  if (ABSURDE && !resterAccueil) chargerAbsurde();
 });
 async function chargerAbsurde() {
   $('choisir').disabled = true;
@@ -425,7 +428,9 @@ async function chargerAbsurde() {
   } finally { $('choisir').disabled = false; }
 }
 // Le son de la page se prépare dès ce toucher : il tourne déjà quand la vidéo arrive (voir brancherVideo)
-$('choisir').onclick = () => { preparerAudio(); $('fichier').click(); };
+// Dans Absurde, le bouton tire une vidéo de la banque ; ailleurs, il ouvre la photothèque (OPT-1724 : il ouvrait la
+// photothèque dans Absurde aussi, cette ligne écrasant la précédente).
+$('choisir').onclick = () => { preparerAudio(); if (ABSURDE) chargerAbsurde(); else $('fichier').click(); };
 $('fichier').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = '';
@@ -1055,6 +1060,7 @@ function afficherResultat() {
   if (!peutPartager) $('note-format').textContent = (M.partageAbsent + ' ' + $('note-format').textContent).trim();
   if (ABS && ABS.video) {
     $('faite').classList.remove('hidden'); $('miniature').classList.remove('hidden'); $('note-absurde').classList.remove('hidden');
+    $('abandonner').classList.remove('hidden');
     $('note-absurde').textContent = (FR ? 'Source, à recopier dans le texte du post : ' : 'Source, for the post text: ') + ABS.video.page;
   }
   $('resultat').classList.remove('hidden');
@@ -1066,6 +1072,10 @@ $('miniature').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
 };
 $('faite').onclick = async () => { if (ABS) ABSM.marquerFaite(ABS); await oublierFin(); location.reload(); };
+/* Annuler (Alexis, 08/12, OPT-1724 : « tournée la nuit, dans le noir ; je veux juste annuler et en tourner une autre ») :
+   l'enregistrement est oublié, la vidéo n'est PAS marquée faite (elle reviendra au hasard), et on revient à l'accueil
+   d'Absurde. Le prénom et la demande déjà montrés restent retenus, comme pour une vidéo abandonnée en cours. */
+$('abandonner').onclick = async () => { await oublierFin(); sessionStorage.setItem(ACCUEIL_ABSURDE, '1'); location.reload(); };
 $('telecharger').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(S.fichierSortie); a.download = S.fichierSortie.name;

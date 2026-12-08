@@ -15,7 +15,7 @@ OptimalFlow, ticket OPT-1117.
   Pas une copie : `absurde/` renvoie sur `pov/?absurde=1`, et `absurde/absurde.js` ajoute la vidéo tirée au hasard
   dans `absurde/videos.json` (Pexels, jamais une vidéo marquée faite), une demande d'« élève » et un prénom tirés de
   `absurde/questions.js` en évitant les derniers sortis, la carte (style des posts d’@eoki.app, thème clair ou foncé tiré au hasard ; prénoms tirés selon leur fréquence, occidentaux surtout) qui s’affiche au démarrage de
-  l'enregistrement et disparaît à la lecture, « Miniature » (la carte seule en PNG, pour la couverture du Reel) et « Vidéo faite » à la fin (mémoire de l’appareil). Ajouter des vidéos :
+  l'enregistrement et disparaît à la lecture, « Miniature » (la carte seule en PNG, pour la couverture du Reel) et « Vidéo faite » à la fin (mémoire de l’appareil), ou « Annuler : elle reviendra plus tard » (OPT-1724 : l'enregistrement est oublié, la vidéo reste dans la banque, retour à l'accueil d'Absurde). Ajouter des vidéos :
   `python3 -I absurde/ajouter-videos.py lignes.txt` (chaque fichier vérifié). Contrôle :
   `PLAYWRIGHT_CORE=… node absurde/controle.mjs [capture.png]`.
 - `montage/` : **Montage** (OPT-1645), v4 du 06/12 : il part de l'analyse brute du coach (Analyse POV, bouton « En faire

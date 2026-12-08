@@ -108,6 +108,22 @@ await page.waitForFunction(() => !document.getElementById('resultat').classList.
 const apres = await page.evaluate(() => [ABS && ABS.question + ' — ' + ABS.nom, S.fichierSortie && S.fichierSortie.size, !!S.journal]);
 verifier(apres[0] === avant && apres[1] > 0 && apres[2] && await page.isVisible('#faite') && !await page.isVisible('#refaire'),
   'en revenant dans l\'outil : l\'écran de fin est toujours là (même demande, enregistrement et journal gardés)');
+// « Annuler » (OPT-1724) : même repris, on peut abandonner l'enregistrement sans marquer la vidéo faite
+verifier(await page.isVisible('#abandonner'), 'l\'écran de fin repris offre « Annuler : elle reviendra plus tard »');
+await Promise.all([page.waitForNavigation(), page.click('#abandonner')]);
+await page.waitForTimeout(1500);
+const annule = await page.evaluate(() => ({ accueil: !document.getElementById('accueil').classList.contains('hidden'),
+  studio: !document.getElementById('studio').classList.contains('hidden'), resultat: !document.getElementById('resultat').classList.contains('hidden'),
+  faites: JSON.parse(localStorage.getItem('absurde-faites') || '[]') }));
+verifier(annule.accueil && !annule.studio && !annule.resultat && annule.faites.length === 0,
+  `après « Annuler » : l'accueil d'Absurde, sans vidéo tirée d'office, et la vidéo n'est pas marquée faite (${JSON.stringify(annule)})`);
+await page.click('#choisir');
+await page.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
+verifier(await page.evaluate(() => ABS && ABS.video && ABS.video.id === 'essai-1'), '« Charger une vidéo » tire dans la banque (pas la photothèque) : la vidéo annulée est revenue');
+await page.click('#rec'); await page.waitForFunction(() => S.rec, null, { timeout: 8000 }); await page.waitForTimeout(1200);
+await page.click('#rec');
+await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
+verifier(await page.isVisible('#abandonner') && await page.isVisible('#faite'), 'à la fin d\'un enregistrement non repris aussi : « Vidéo faite » et « Annuler »');
 await page.click('#faite');
 await page.waitForLoadState('load');
 await page.waitForFunction(() => /faites|done/.test(document.getElementById('erreur').textContent), null, { timeout: 15000 });
