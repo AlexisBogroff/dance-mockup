@@ -109,6 +109,26 @@ if (homophone) {
   await p3.close();
 }
 
+console.log('2c. Sous-titres en anglais (OPT-1724) : traduits par le Mac, corrigeables');
+const p4 = await ouvrir(service);
+await p4.waitForFunction(() => document.querySelectorAll('.mot').length > 0, null, { timeout: 300000 });
+ok(await p4.isVisible('#stVers'), 'le choix « Sous-titres en » est là');
+const tt = Date.now();
+await p4.selectOption('#stVers', 'en');
+await p4.waitForFunction(() => /Traduit|pas abouti/.test(document.getElementById('trad-etat').textContent), null, { timeout: 240000 });
+const trads = await p4.$$eval('#trad-liste .trad', ds => ds.map(d => [d.querySelector('small').textContent, d.querySelector('textarea').value]));
+ok(/Traduit/.test(await p4.textContent('#trad-etat')) && trads.length && trads.every(([fr, en]) => en && en !== fr),
+  `${trads.length} phrases traduites en ${Math.round((Date.now() - tt) / 1000)} s ; ex. « ${trads[0] && trads[0][0]} » → « ${trads[0] && trads[0][1]} »`);
+await p4.locator('#trad-liste textarea').first().fill('Zebra check one two');
+const vuEn = await p4.evaluate(async () => {
+  document.querySelector('.moment button.rond').click();
+  const fin = Date.now() + 15000;
+  return new Promise(r => (function regarde() { const t = document.getElementById('st-apercu').textContent; if (/Zebra|check/.test(t)) return r(t); if (Date.now() > fin) return r(''); requestAnimationFrame(regarde); })());
+});
+ok(/Zebra|check/.test(vuEn), `une phrase corrigée à la main passe dans les sous-titres de l'aperçu (« ${vuEn} »)`);
+await p4.selectOption('#stVers', '');
+await p4.close();
+
 console.log('3. Mac injoignable');
 const p2 = await ouvrir('http://127.0.0.1:9');
 await p2.waitForFunction(() => /téléchargement|J'écoute ta voix|n'a pas répondu|Écouté dans ton téléphone/.test(document.getElementById('st-etat').textContent), null, { timeout: 60000 });

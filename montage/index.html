@@ -171,6 +171,10 @@
   .copie { display:flex; gap:8px; align-items:flex-start; }
   .copie textarea { flex:1; min-height:120px; font-size:15px; }
   .copie button { flex:none; }
+  /* Les sous-titres traduits (OPT-1724) */
+  #trad-liste { display:flex; flex-direction:column; gap:10px; margin-top:8px; }
+  #trad-liste .trad small { display:block; color:var(--t3); font-size:13px; margin:0 0 4px 2px; }
+  #trad-liste .trad textarea { min-height:0; font-size:16px; }
 </style>
 </head>
 <body>
@@ -218,6 +222,12 @@
         <div><label for="stLangue" data-t="lStLangue">Tu parles en</label>
           <select id="stLangue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="it">Italiano</option><option value="pt">Português</option><option value="de">Deutsch</option></select></div>
         <div><label data-t="lCouleur">Couleur du mot dit</label><div id="couleurs"></div></div>
+      </div>
+      <div id="trad-zone" class="hidden">
+        <label for="stVers">Sous-titres en</label>
+        <select id="stVers"><option value="">La langue de ta voix</option><option value="en">English (traduits)</option><option value="es">Español (traduits)</option><option value="fr">Français (traduits)</option></select>
+        <p class="petit" id="trad-etat" style="margin:4px 0 0"></p>
+        <div id="trad-liste"></div>
       </div>
       <div id="vocab-zone" class="hidden">
         <label for="vocab" data-t="lVocab">Tes mots à bien entendre</label>
@@ -273,6 +283,7 @@ import * as mb from '../commun/vendor/mediabunny.min.mjs';
 import { chargerPolices, peindreCouvert, telecharger } from '../commun/eoki-tools.js';
 import { reprendre } from '../commun/passage.js';
 import { enveloppe, parole, passages, moments, plages, blancs, cleBlanc, actifDepuisJournal, nettoyerVoix, decalage } from '../commun/son.js';
+import { phrasesDe, traduireParLeMac, motsTraduits } from '../commun/sous-titres.js';
 import { LANGUES, transcrire, corriger, groupes, groupeA, peindreSousTitre, adresseMac, apprendre, vocabulaire, garderVocabulaire,
   retenir, oublier, appliquer, corrections, garderCorrections } from '../commun/sous-titres.js';
 import { planifier, choisir, plagesActives, dureePlan } from '../commun/temps-forts.js';
@@ -570,7 +581,7 @@ function corrigerMots(i, j, texte) {
   garderCorrections(rs); majRegles();
   S.mots = corriger(S.mots, i, j, texte);
   for (let k = i; k < i + n; k++) S.mots[k] = { ...S.mots[k], corrige: true };
-  S.groupes = groupes(S.mots);
+  majSousTitres();
   garderVocabulaire(apprendre(vocabulaire(), avant, texte)); majVocab();
   majTextes();
 }
@@ -801,7 +812,7 @@ function ecouterVoix() {
     if (S.stPromesse !== p) return;
     const refait = appliquer(mots, corrections());
     mots = refait.mots;
-    S.mots = mots; S.groupes = groupes(mots); S.modeleVoix = nom;
+    S.mots = mots; majSousTitres(); S.modeleVoix = nom;
     $('st-etat').textContent = !mots.length ? M.stRien
       : (nom === 'mac' ? M.stMac(mots.filter(w => !w.regle && w.p != null && w.p < DOUTE).length, Math.round(calcul || 0)) : M.stIci(nom) + (repli ? M.stRepli : ''))
         + (refait.n ? M.stRefait(refait.n) : '');
@@ -817,6 +828,57 @@ $('st-on').onchange = () => {
   if (!S.mots && !S.stPromesse) ecouterVoix();
 };
 $('stLangue').addEventListener('change', () => { S.mots = null; S.groupes = []; ecouterVoix(); });
+
+/* Les sous-titres traduits (Alexis, 08/12, OPT-1724 : « en français, sous-titré en anglais » ; « une traduction de
+   bonne qualité »). Sur son appareil (?mac=1) : « Sous-titres en English ». Ses phrases partent à son Mac, qui les
+   fait traduire par Claude avec tout le texte en contexte (commun/sous-titres.js, outils/voix POST /traduire). Chaque
+   phrase traduite se corrige à la main ; une traduction (ou sa correction) se garde sur l'appareil et ne se redemande
+   pas. Une phrase dont il corrige les mots se retraduit. Sans Mac, les sous-titres restent dans sa langue. */
+const CLE_VERS = 'eoki-st-vers', CLE_TRAD = 'eoki-st-traductions';
+const tradCache = (() => { try { return JSON.parse(localStorage.getItem(CLE_TRAD) || '{}'); } catch (e) { return {}; } })();
+const garderTrad = () => { try { const k = Object.keys(tradCache); if (k.length > 800) k.slice(0, k.length - 800).forEach(x => delete tradCache[x]);
+  localStorage.setItem(CLE_TRAD, JSON.stringify(tradCache)); } catch (e) {} };
+if (adresseMac()) {
+  $('trad-zone').classList.remove('hidden');
+  try { $('stVers').value = localStorage.getItem(CLE_VERS) || ''; } catch (e) {}
+}
+$('stVers').onchange = () => { try { localStorage.setItem(CLE_VERS, $('stVers').value); } catch (e) {} majSousTitres(); };
+const cleTrad = (vers, p) => vers + '|' + p.texte;
+function appliquerTrad() {
+  const vers = $('stVers').value;
+  S.groupes = groupes(motsTraduits(S.phrases, S.phrases.map(p => tradCache[cleTrad(vers, p)] ?? p.texte)));
+}
+function listeTrad() {
+  const vers = $('stVers').value, l = $('trad-liste'); l.innerHTML = '';
+  S.phrases.forEach(p => {
+    const d = document.createElement('div'); d.className = 'trad';
+    const s = document.createElement('small'); s.textContent = p.texte;
+    const t = document.createElement('textarea'); t.rows = 2; t.value = tradCache[cleTrad(vers, p)] ?? ''; t.placeholder = '…';
+    t.oninput = () => { tradCache[cleTrad(vers, p)] = t.value; garderTrad(); appliquerTrad(); };
+    d.append(s, t); l.appendChild(d);
+  });
+}
+async function majSousTitres() {
+  if (!S.mots) { S.groupes = []; return; }
+  const vers = $('stVers').value, mac = adresseMac();
+  if (!vers || !mac) { S.groupes = groupes(S.mots); S.phrases = []; $('trad-liste').innerHTML = ''; $('trad-etat').textContent = ''; return; }
+  S.phrases = phrasesDe(S.mots);
+  appliquerTrad(); listeTrad();
+  const manque = S.phrases.filter(p => tradCache[cleTrad(vers, p)] == null);
+  if (!manque.length) { $('trad-etat').textContent = 'Traduit par Claude sur ton Mac. Corrige une phrase en la touchant.'; return; }
+  const n = S.tradN = (S.tradN || 0) + 1;
+  $('trad-etat').textContent = `Traduction de ${manque.length} phrase${manque.length > 1 ? 's' : ''} par ton Mac…`;
+  try {
+    const res = await traduireParLeMac(mac, manque.map(p => p.texte), vers, S.mots.map(w => w.m).join(' '));
+    if (n !== S.tradN) return;
+    manque.forEach((p, k) => { tradCache[cleTrad(vers, p)] = res[k]; });
+    garderTrad(); appliquerTrad(); listeTrad();
+    $('trad-etat').textContent = 'Traduit par Claude sur ton Mac. Corrige une phrase en la touchant.';
+  } catch (e) {
+    console.warn('traduction', e);
+    if (n === S.tradN) $('trad-etat').textContent = 'La traduction n\'a pas abouti (Mac injoignable ?) : les phrases non traduites restent dans ta langue. Change « Sous-titres en » pour réessayer.';
+  }
+}
 
 /** Une image de l'analyse dans le Reel : plein cadre si elle est verticale, sinon au centre sur un fond flouté d'elle-même. */
 const flou = document.createElement('canvas'); flou.width = 54; flou.height = 96;

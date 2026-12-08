@@ -294,3 +294,60 @@ export function peindreSousTitre(ctx, W, H, g, t, couleur = '#F5B53D') {
   });
   ctx.restore();
 }
+
+/* ───────────── Les sous-titres traduits (Alexis, 08/12, OPT-1724 : « dans le montage, une traduction en anglais, de
+   bonne qualité ») ─────────────
+   Il parle dans sa langue (son naturel fait la vidéo) ; les sous-titres sortent dans une autre. La traduction se fait
+   par phrase entière, avec tout le texte en contexte, par Claude sur son Mac (outils/voix, POST /traduire) : pas mot à
+   mot. Chaque phrase traduite occupe le temps de la phrase dite ; ses mots s'y répartissent selon leur longueur, et
+   s'affichent par groupes comme les sous-titres d'origine. */
+
+/** Les phrases dites : une ponctuation de fin, un blanc de plus de `pause` s, ou `max` mots ferment une phrase. */
+export function phrasesDe(mots, { pause = 0.8, max = 16 } = {}) {
+  const out = [];
+  let p = null;
+  mots.forEach((w, k) => {
+    const prec = mots[k - 1];
+    if (!p || p.j - p.i >= max || (prec && w.t - prec.f > pause) || (prec && /[.!?…]$/.test(prec.m))) {
+      p = { i: k, j: k, t: w.t, f: w.f }; out.push(p);
+    }
+    p.j = k + 1; p.f = w.f;
+  });
+  out.forEach(p => { p.texte = mots.slice(p.i, p.j).map(w => w.m).join(' '); });
+  return out;
+}
+
+/** Traduit les phrases par le Mac (réponse ligne à ligne, comme l'écoute). Lève une erreur si le Mac ne répond pas. */
+export async function traduireParLeMac(url, phrases, vers = 'en', contexte = '') {
+  const r = await fetch(url + '/traduire', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phrases, vers, contexte }) });
+  if (!r.ok || !r.body) throw new Error('mac ' + r.status);
+  const lecteur = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let reste = '';
+  for (;;) {
+    const { value, done } = await lecteur.read();
+    reste += value || '';
+    const lignes = reste.split('\n'); reste = done ? '' : lignes.pop();
+    for (const l of lignes) {
+      if (!l.trim()) continue;
+      const d = JSON.parse(l);
+      if (d.etat === 'fini') return d.phrases;
+      if (d.etat === 'erreur') throw new Error('mac : ' + d.message);
+    }
+    if (done) throw new Error('mac : réponse coupée');
+  }
+}
+
+/** Des mots minutés pour les phrases traduites : chaque phrase garde le temps de la phrase dite, ses mots s'y
+ *  partagent ce temps selon leur longueur. À passer à groupes(), comme les mots entendus. */
+export function motsTraduits(phrases, traductions) {
+  const out = [];
+  phrases.forEach((p, k) => {
+    const ms = String(traductions[k] || '').split(/\s+/).filter(Boolean);
+    if (!ms.length) return;
+    const poids = ms.map(m => m.length + 2), total = poids.reduce((a, b) => a + b, 0), d = Math.max(0.3, p.f - p.t);
+    let t = p.t;
+    ms.forEach((m, i) => { const f = t + d * poids[i] / total; out.push({ m, t, f }); t = f; });
+  });
+  return out;
+}

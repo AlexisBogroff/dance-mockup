@@ -26,6 +26,10 @@ OptimalFlow, ticket OPT-1117.
   l'enregistrement et disparaît à la lecture, « Miniature » (la carte seule en PNG, pour la couverture du Reel) et « Vidéo faite » à la fin (mémoire de l’appareil), ou « Annuler : elle reviendra plus tard » (OPT-1724 : l'enregistrement est oublié, la vidéo reste dans la banque, retour à l'accueil d'Absurde). Ajouter des vidéos :
   `python3 -I absurde/ajouter-videos.py lignes.txt` (chaque fichier vérifié). Contrôle :
   `PLAYWRIGHT_CORE=… node absurde/controle.mjs [capture.png]`.
+- **Sous-titres traduits** (OPT-1724, 08/12) : sur un appareil `?mac=1`, Montage propose « Sous-titres en English » ;
+  les phrases dites (`phrasesDe`, `commun/sous-titres.js`) partent au Mac (`POST /traduire`, Claude Sonnet), chaque
+  phrase traduite garde le temps de la phrase dite et se corrige à la main. Contrôle : partie 2c de
+  `montage/controle-voix.mjs`. Absurde : la miniature s'écrit après la prise (question, prénom, thème).
 - `montage/` : **Montage** (OPT-1645), v4 du 06/12 : il part de l'analyse brute du coach (Analyse POV, bouton « En faire
   un Reel », ou une vidéo choisie) et choisit ses **temps forts** pour une durée visée (20, 30 ou 45 s, ou tout) : ses
   phrases notées (ce qu'il dit en dessinant, juste après le mouvement, en peu de mots ; hésitations et salutations
