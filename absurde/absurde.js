@@ -10,6 +10,12 @@
 
 import { QUESTIONS, PRENOMS, PRENOMS_COURANTS, PRENOMS_OCCIDENTAUX, POIDS_PRENOMS } from './questions.js';
 
+/* Plus de demande d'« élève » (Alexis, 08/12, OPT-1724 : « analyser son burpee » sur un mouvement qui n'en a rien, « ça
+   fait forcé et ce n'est pas drôle » ; ce qui marchait, c'est qu'il voyait à quel sport la vidéo lui faisait penser et
+   parlait du mouvement le plus proche). La vidéo reste cachée jusqu'à l'enregistrement : la surprise est gardée, le
+   sujet vient de lui. La carte et la banque de questions restent ici, éteintes : DEMANDE = true les rallume. */
+export const DEMANDE = false;
+
 const CLE = { faites: 'absurde-faites', noms: 'absurde-noms', questions: 'absurde-questions', famille: 'absurde-famille' };
 const lire = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -80,9 +86,10 @@ export async function telecharger(video, progres) {
 
 /** La demande apparaît : on la compte comme sortie (prénom et question), même s'il ne finit pas la vidéo. */
 export function montrer(etat) {
-  etat.visible = true;
+  etat.visible = DEMANDE;
   if (!etat.montree) {
-    etat.montree = true; retenir(CLE.questions, etat.question, QUESTIONS.length); retenir(CLE.noms, etat.nom, 60);
+    etat.montree = true;
+    if (DEMANDE) { retenir(CLE.questions, etat.question, QUESTIONS.length); retenir(CLE.noms, etat.nom, 60); }
     if (etat.video) ecrire(CLE.famille, [etat.video.famille || 'animal']);
   }
 }
@@ -158,7 +165,7 @@ function peindreRideau(ctx, etat, W, H) {
   ctx.fillStyle = T.texte; ctx.globalAlpha = 0.7; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `600 ${Math.round(W * 0.045)}px ${POLICE}`;
   ctx.fillText('Lance l\u2019enregistrement :', W / 2, H * 0.45);
-  ctx.fillText('la demande arrive, puis Play.', W / 2, H * 0.45 + W * 0.065);
+  ctx.fillText(DEMANDE ? 'la demande arrive, puis Play.' : 'la vidéo apparaît, puis Play.', W / 2, H * 0.45 + W * 0.065);
   ctx.restore();
 }
 /** La miniature du Reel : la carte seule, sans caméra, en 1080 × 1920 PNG. */

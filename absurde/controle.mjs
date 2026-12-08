@@ -53,8 +53,8 @@ const rideau = await page.evaluate(() => { const c = document.getElementById('to
   return { theme: ABS.theme, points: [px(0.5, 0.15), px(0.2, 0.8), px(0.8, 0.6)] }; });
 const fond = rideau.theme === 'clair' ? '241,243,253' : '14,20,61';
 verifier(rideau.points.every(p => p === fond), `avant l'enregistrement, ni la vidéo ni la demande : le rideau du thème ${rideau.theme} (${rideau.points.join(' ; ')})`);
-const demande = await page.evaluate(() => ABS && ABS.question + ' — ' + ABS.nom);
-verifier(!!demande, 'une demande et un prénom sont tirés : ' + demande);
+const sansDemande = await page.evaluate(() => ABSM.DEMANDE === false);
+verifier(sansDemande, 'pas de demande d\'« élève » : le sujet vient de lui (OPT-1724)');
 // le thème est tiré au hasard : le contrôle fixe le foncé pour lire la couleur de la carte
 const themes = await page.evaluate(() => { const vus = new Set(); for (let i = 0; i < 400; i++) vus.add(Math.random() < 0.5 ? 'clair' : 'fonce'); return [ABS.theme, vus.size]; });
 verifier(['clair', 'fonce'].includes(themes[0]), 'un thème est tiré pour cette vidéo : ' + themes[0]);
@@ -71,18 +71,18 @@ await page.evaluate(() => { ABS.theme = 'fonce'; SON.coupe = true; majSon(); });
 await page.click('#rec');
 await page.waitForFunction(() => S.rec, null, { timeout: 8000 });
 await page.waitForTimeout(300);
-verifier(estBleu(await centre()), 'l\'enregistrement démarre : la demande couvre l\'image, fond bleu nuit des posts d\'Eoki');
+verifier(!estBleu(await centre()) && (await centre()).join(',') !== '14,20,61', 'l\'enregistrement démarre : le rideau tombe, la vidéo apparaît (pas de carte de demande)');
 if (process.argv[2]) await page.locator('#toile').screenshot({ path: process.argv[2] });
 await page.click('#lecture');
 await page.waitForTimeout(500);
-verifier(!estBleu(await centre()), 'la vidéo lancée : la demande disparaît');
+verifier(!estBleu(await centre()), 'la vidéo lancée : elle se voit');
 // la frise : plusieurs positions demandées très vite, la vidéo finit sur la dernière (une recherche à la fois)
 const place = await page.evaluate(async () => { L.pause(); for (const t of [0.4, 1.1, 2.3, 1.7, 2.9, 0.8]) L.aller(t);
   await new Promise(ok => setTimeout(ok, 1200)); return L.t(); });
 verifier(Math.abs(place - 0.8) < 0.05, 'la frise : en glissant vite, la vidéo se place sur la dernière position demandée (' + place.toFixed(2) + ' s)');
 await page.click('#rec');
 await page.waitForFunction(() => !document.getElementById('resultat').classList.contains('hidden'), null, { timeout: 8000 });
-verifier(await page.isVisible('#faite') && await page.isVisible('#miniature'), 'à la fin : « Vidéo faite », « Miniature » et la source à recopier');
+verifier(await page.isVisible('#faite') && !await page.isVisible('#miniature') && await page.isVisible('#note-absurde'), 'à la fin : « Vidéo faite » et la source à recopier, pas de « Miniature » (plus de carte)');
 // sa voix est dans l'enregistrement (OPT-1724 : « je ne m'entends pas ») : la vidéo coupée, il ne reste que le micro (bip simulé)
 const voixRec = await page.evaluate(async () => { const b = await S.fichierSortie.arrayBuffer();
   const ac = new OfflineAudioContext(1, 48000, 48000); const d = await ac.decodeAudioData(b).catch(() => null); if (!d) return -1;
@@ -137,7 +137,7 @@ await page.click('#faite');
 await page.waitForLoadState('load');
 await page.waitForFunction(() => /faites|done/.test(document.getElementById('erreur').textContent), null, { timeout: 15000 });
 verifier(true, 'la vidéo faite ne revient plus (banque vide : « Toutes les vidéos sont faites »)');
-const memo = await page.evaluate(() => [localStorage.getItem('absurde-noms'), localStorage.getItem('absurde-questions')]);
-verifier(memo.every(Boolean), 'le prénom et la question sortis sont retenus, pour ne pas revenir trop tôt');
+const memo = await page.evaluate(() => localStorage.getItem('absurde-famille'));
+verifier(!!memo, 'la famille de la dernière vidéo est retenue (la suivante en change) : ' + memo);
 await navigateur.close(); serveur.close();
 process.exit(fautes ? 1 : 0);

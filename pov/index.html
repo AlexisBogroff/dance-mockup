@@ -378,7 +378,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '20';
+const VERSION = '21';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -401,8 +401,8 @@ if (ABSURDE) {
   document.title = 'Eoki Tools · Absurde';
   document.querySelector('#accueil h1').textContent = 'Absurde';
   document.querySelector('#accueil [data-t="intro"]').textContent = FR
-    ? "La vidéo et la demande de l'élève sont choisies pour toi. La demande s'affiche quand tu lances l'enregistrement ; lance la vidéo quand tu as fini de la lire."
-    : 'The video and the student request are picked for you. The request appears when you start recording; play the video when you are done reading it.';
+    ? "La vidéo est choisie pour toi, cachée jusqu'à ce que tu lances l'enregistrement : tu la découvres en direct, tu vois à quel sport elle te fait penser, puis tu lances Play."
+    : 'The video is picked for you and stays hidden until you start recording: discover it live, see which sport it reminds you of, then press Play.';
   $('choisir').textContent = FR ? 'Charger une vidéo' : 'Load a video';
   if (!FR) { $('miniature').textContent = 'Thumbnail (the card alone)'; $('faite').textContent = 'Video done: next one'; $('abandonner').textContent = 'Cancel: it will come back later'; }
 }
@@ -1063,7 +1063,7 @@ function afficherResultat() {
   $('partager').classList.toggle('hidden', !peutPartager);
   if (!peutPartager) $('note-format').textContent = (M.partageAbsent + ' ' + $('note-format').textContent).trim();
   if (ABS && ABS.video) {
-    $('faite').classList.remove('hidden'); $('miniature').classList.remove('hidden'); $('note-absurde').classList.remove('hidden');
+    $('faite').classList.remove('hidden'); $('miniature').classList.toggle('hidden', !ABSM.DEMANDE); $('note-absurde').classList.remove('hidden');
     $('abandonner').classList.remove('hidden');
     $('note-absurde').textContent = (FR ? 'Source, à recopier dans le texte du post : ' : 'Source, for the post text: ') + ABS.video.page;
   }
