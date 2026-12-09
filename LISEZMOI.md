@@ -39,10 +39,10 @@ OptimalFlow, ticket OPT-1117.
     `outils/extraits/extraire.py` (Paperclip) et servis à ses seuls appareils par `https://hub.eoki.app/extraits/`
     (Tailscale) ; jamais dans ce dépôt public.
   Contrôle : `absurde/controle.mjs` (avec `VISAGE=<vidéo .y4m>` pour le suivi d'un vrai visage).
-- **Sous-titres traduits** (OPT-1724, 08/12) : sur un appareil `?mac=1`, Montage propose « Sous-titres en English » ;
-  les phrases dites (`phrasesDe`, `commun/sous-titres.js`) partent au Mac (`POST /traduire`, Claude Sonnet), chaque
-  phrase traduite garde le temps de la phrase dite et se corrige à la main. Contrôle : partie 2c de
-  `montage/controle-voix.mjs`. Absurde : la miniature s'écrit après la prise (question, prénom, thème).
+- **Sans transcription ni traduction** sur les appareils d'Alexis (OPT-1724, 09/12 : « les plateformes traduisent
+  magnifiquement bien, elles remplacent même la voix ») : Montage n'écrit plus de sous-titres d'office (`?mac=1`) ;
+  l'interrupteur « Écrire mes mots à l'image » les rallume. Les coachs gardent leurs sous-titres. Absurde : la
+  miniature s'écrit après la prise (question, prénom, thème).
 - `montage/` : **Montage** (OPT-1645), v4 du 06/12 : il part de l'analyse brute du coach (Analyse POV, bouton « En faire
   un Reel », ou une vidéo choisie) et choisit ses **temps forts** pour une durée visée (20, 30 ou 45 s, ou tout) : ses
   phrases notées (ce qu'il dit en dessinant, juste après le mouvement, en peu de mots ; hésitations et salutations
