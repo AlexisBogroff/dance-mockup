@@ -55,6 +55,20 @@ const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click(
 await choix.setFiles(mp4);
 await page.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
 verifier(await page.evaluate(() => ABS === null), 'sa vidéo : le studio s\'ouvre, sans rideau ni banque');
+// Les ratés (OPT-1728) : premier bouton de l'accueil ; la banque vient du Mac (hub.eoki.app/extraits/, simulé ici)
+await page.goto(base + '/absurde/'); await page.waitForURL(/pov\/\?absurde=1/);
+await page.route('https://hub.eoki.app/extraits/**', route => {
+  const cors = { 'access-control-allow-origin': '*' };
+  if (route.request().url().includes('liste.json')) return route.fulfill({ contentType: 'application/json', headers: cors,
+    body: JSON.stringify({ videos: [{ id: 'yt-essai-0', famille: 'rate', mp4: 'yt-essai-0.mp4', page: 'https://www.youtube.com/watch?v=essai&t=0s', duree: 3.5 }] }) });
+  return route.fulfill({ contentType: 'video/mp4', headers: cors, body: readFileSync(mp4) });
+});
+const ordre = await page.evaluate(() => [...document.querySelectorAll('#accueil .gros:not(.hidden)')].map(b => b.id + (b.classList.contains('primary') ? '*' : '')));
+verifier(ordre.join(' ') === 'rates* choisir hasard', 'l\'accueil : « Un raté » d\'abord (bouton principal), puis sa vidéo, puis la banque (' + ordre.join(' ') + ')');
+await page.click('#rates');
+await page.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
+const rate = await page.evaluate(() => ABS && ABS.video && [ABS.video.famille, ABS.video.mp4]);
+verifier(rate && rate[0] === 'rate' && rate[1] === 'https://hub.eoki.app/extraits/yt-essai-0.mp4', '« Un raté » : l\'extrait vient de la banque du Mac (' + rate + ')');
 await page.goto(base + '/absurde/'); await page.waitForURL(/pov\/\?absurde=1/);
 await page.click('#hasard');
 await page.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
@@ -65,7 +79,7 @@ const centre = () => page.evaluate(() => { const c = document.getElementById('to
 const estBleu = p => p[2] > 55 && p[2] < 150 && p[0] < 50 && p[1] < 65 && p[2] > p[0] + 30;
 const rideau = await page.evaluate(() => { const c = document.getElementById('toile'), x = c.getContext('2d');
   const px = (u, v) => [...x.getImageData(c.width * u, c.height * v, 1, 1).data].slice(0, 3).join(',');
-  return { theme: ABS.theme, points: [px(0.5, 0.15), px(0.2, 0.8), px(0.8, 0.6)] }; });
+  return { theme: ABS.theme, points: [px(0.5, 0.45), px(0.2, 0.6), px(0.35, 0.3)] }; });
 const fond = rideau.theme === 'clair' ? '241,243,253' : '14,20,61';
 verifier(rideau.points.every(p => p === fond), `avant l'enregistrement, ni la vidéo ni la demande : le rideau du thème ${rideau.theme} (${rideau.points.join(' ; ')})`);
 const sansDemande = await page.evaluate(() => ABSM.DEMANDE === false);
@@ -91,6 +105,39 @@ if (process.argv[2]) await page.locator('#toile').screenshot({ path: process.arg
 await page.click('#lecture');
 await page.waitForTimeout(500);
 verifier(!estBleu(await centre()), 'la vidéo lancée : elle se voit');
+// L'interface de l'app (OPT-1728) : barre d'outils de verre en haut, ✓ à droite, barre du temps en bas, un point jaune
+// à l'instant où il dessine, et le ✓ bleu quand un trait est posé
+const ui = await page.evaluate(async () => {
+  L.pause(); L.aller(1.5); await new Promise(ok => setTimeout(ok, 500));
+  const c = document.getElementById('toile'), r = c.getBoundingClientRect();
+  const ev = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'mouse', button: 0, bubbles: true, clientX: r.left + r.width * x, clientY: r.top + r.height * y }));
+  ev('pointerdown', 0.3, 0.4); ev('pointermove', 0.4, 0.45); ev('pointermove', 0.5, 0.42); ev('pointerup', 0.5, 0.42);
+  await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const x = c.getContext('2d'), u = Math.min(c.width, c.height) / 390;
+  const px = (X, Y) => [...x.getImageData(Math.round(X), Math.round(Y), 1, 1).data].slice(0, 3);
+  // le point jaune : sur la piste, à l'instant du trait (même formule que l'app)
+  const cy = c.height - (120 + 6) * u - 22 * u, x0 = 56 * u, pw = c.width - 8 * u - x0, f = S.reperes[0] / L.d();
+  return { app: S.app && !!APP, reperes: S.reperes.slice(), d: L.d(), point: px(x0 + 11 * u + (pw - 22 * u) * f, cy),
+    coche: px(c.width - 8 * u - 25 * u, c.height / 2 + 12 * u), trait: S.traits[0] && Math.round(S.traits[0].w), couleur: S.couleurs[0],
+    marque: false };
+});
+verifier(ui.app, 'l\'interface de l\'app est allumée d\'office dans Absurde');
+verifier(ui.reperes.length === 1 && Math.abs(ui.reperes[0] - 1.5) < 0.1, 'un trait posé à 1,5 s : un repère à cet instant (' + ui.reperes.map(r => r.toFixed(2)) + ')');
+verifier(ui.point[0] > 200 && ui.point[1] > 140 && ui.point[1] < 230 && ui.point[2] < 120, 'le point jaune (Maize) est sur la barre du temps, à l\'instant du trait (' + ui.point + ')');
+verifier(ui.coche[2] > 200 && ui.coche[0] < 120, 'le ✓ est bleu (remarque prête) dès qu\'un trait est posé (' + ui.coche + ')');
+verifier(ui.couleur === '#FFD970' && ui.trait === 13, 'le trait a la couleur et l\'épaisseur de l\'app (' + ui.couleur + ', ' + ui.trait + ' px)');
+// Le masque (OPT-1728) : allumé d'office ; sans visage trouvé (caméra simulée), toute la caméra est floutée
+const masque = await page.evaluate(async () => {
+  const net = () => { const c = rectCamera(), x = document.getElementById('toile').getContext('2d');
+    const d = x.getImageData(c.x + c.w * 0.1, c.y + c.h * 0.1, Math.round(c.w * 0.8), Math.round(c.h * 0.8)), w = Math.round(c.w * 0.8); let s = 0, n = 0;
+    for (let i = 4; i < d.data.length; i += 4) { if ((i / 4) % w === 0) continue; if (Math.abs(d.data[i] - d.data[i - 4]) + Math.abs(d.data[i + 1] - d.data[i - 3]) > 40) s++; n++; } return 1000 * s / n; };
+  const style = S.masque; await new Promise(ok => setTimeout(ok, 300)); const flou = net();
+  S.masque = 'aucun'; await new Promise(ok => setTimeout(ok, 300)); const clair = net(); S.masque = style; await new Promise(ok => setTimeout(ok, 300));
+  return { style, flou, clair, module: !!MASQ, suivie: MASQ && MASQ.suivie() };
+});
+verifier(masque.style === 'flou' && masque.module, 'le masque est allumé d\'office (flou)');
+verifier(masque.clair > 1 && masque.flou < masque.clair * 0.5, `sans visage trouvé, toute la caméra est floutée (bords nets : ${masque.flou.toFixed(1)} ‰ contre ${masque.clair.toFixed(1)} ‰ sans masque)`);
+if (process.env.CAPTURES) (await import('node:fs')).writeFileSync(process.env.CAPTURES + '/interface-app.png', Buffer.from((await page.evaluate(() => document.getElementById('toile').toDataURL('image/png'))).split(',')[1], 'base64'));
 // la frise : plusieurs positions demandées très vite, la vidéo finit sur la dernière (une recherche à la fois)
 const place = await page.evaluate(async () => { L.pause(); for (const t of [0.4, 1.1, 2.3, 1.7, 2.9, 0.8]) L.aller(t);
   await new Promise(ok => setTimeout(ok, 1200)); return L.t(); });
@@ -200,5 +247,23 @@ await p2.evaluate(() => sessionStorage.setItem('absurde-recharger', JSON.stringi
 await p2.reload();
 await p2.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
 verifier(await p2.evaluate(() => ABS.video.id === 'essai-1' && !sessionStorage.getItem('absurde-recharger')), 'après réouverture, « Recommencer la prise » recharge la même vidéo de banque');
+// Le masque sur un vrai visage (OPT-1728) : VISAGE=<vidéo .y4m d'une personne face caméra> en fait la caméra simulée.
+// La tête est trouvée, suivie, et floutée ; le reste de la caméra reste net.
+if (process.env.VISAGE) {
+  const nav2 = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+    '--use-file-for-fake-video-capture=' + process.env.VISAGE, '--autoplay-policy=no-user-gesture-required'] });
+  const p3 = await nav2.newPage({ viewport: { width: 390, height: 844 } });
+  p3.on('pageerror', e => { console.log('erreur de page :', e.message); fautes++; });
+  await p3.goto(base + '/pov/?absurde=1');
+  const [ch] = await Promise.all([p3.waitForEvent('filechooser'), p3.click('#choisir')]);
+  await ch.setFiles(mp4);
+  await p3.waitForFunction(() => !document.getElementById('studio').classList.contains('hidden'), null, { timeout: 15000 });
+  const suivi = await p3.waitForFunction(() => MASQ && MASQ.pret() && MASQ.suivie(), null, { timeout: 60000 }).then(() => true, () => false);
+  const err = await p3.evaluate(() => MASQ && MASQ.erreur());
+  verifier(suivi, 'un vrai visage : le moteur se charge et la tête est trouvée' + (err ? ' (' + err + ')' : ''));
+  await p3.waitForTimeout(800);
+  if (process.env.CAPTURES) (await import('node:fs')).writeFileSync(process.env.CAPTURES + '/masque-visage.png', Buffer.from((await p3.evaluate(() => document.getElementById('toile').toDataURL('image/png'))).split(',')[1], 'base64'));
+  await nav2.close();
+}
 await navigateur.close(); serveur.close();
 process.exit(fautes ? 1 : 0);

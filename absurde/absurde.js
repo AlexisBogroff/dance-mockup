@@ -54,9 +54,23 @@ export function tirerVideo(restantes, derniere) {
   return auHasard(restantes.filter(v => (v.famille || 'animal') === f));
 }
 
-export async function preparer() {
-  const r = await fetch(new URL('./videos.json', import.meta.url).href + '?n=' + Date.now(), { cache: 'no-store' });
-  const videos = (await r.json()).videos || [];
+/* Les ratés (OPT-1728, Alexis le 09/12 : « des vidéos de gens qui font des tentatives de quelque chose et qui ratent
+   […] à peine 3-4 secondes ») : des extraits de vidéos YouTube déjà très vues, coupés sur le Mac
+   (outils/extraits/extraire.py de Paperclip) et servis à ses seuls appareils par le hub (Tailscale), jamais publiés
+   ici. Le hook du Reel est l'extrait ; il revient ensuite en arrière et l'analyse. */
+export const RATES = 'https://hub.eoki.app/extraits/';
+export async function preparer(source = 'banque') {
+  let videos;
+  if (source === 'rates') {
+    let r;
+    try { r = await fetch(RATES + 'liste.json?n=' + Date.now(), { cache: 'no-store' }); }
+    catch (e) { throw new Error('la banque des ratés est sur le Mac : Tailscale allumé sur ce téléphone ?'); }
+    if (!r.ok) throw new Error('banque des ratés : réponse ' + r.status);
+    videos = ((await r.json()).videos || []).map(v => ({ ...v, mp4: new URL(v.mp4, RATES).href }));
+  } else {
+    const r = await fetch(new URL('./videos.json', import.meta.url).href + '?n=' + Date.now(), { cache: 'no-store' });
+    videos = (await r.json()).videos || [];
+  }
   const faites = lire(CLE.faites);
   const restantes = videos.filter(v => !faites.includes(v.id));
   const etat = {

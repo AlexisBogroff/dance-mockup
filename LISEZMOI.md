@@ -26,6 +26,19 @@ OptimalFlow, ticket OPT-1117.
   l'enregistrement et disparaît à la lecture, « Miniature » (la carte seule en PNG, pour la couverture du Reel) et « Vidéo faite » à la fin (mémoire de l’appareil), ou « Annuler : elle reviendra plus tard » (OPT-1724 : l'enregistrement est oublié, la vidéo reste dans la banque, retour à l'accueil d'Absurde). Ajouter des vidéos :
   `python3 -I absurde/ajouter-videos.py lignes.txt` (chaque fichier vérifié). Contrôle :
   `PLAYWRIGHT_CORE=… node absurde/controle.mjs [capture.png]`.
+  **OPT-1728 (09/12), l'interface de l'app, le masque, les ratés** (Alexis, d'après Victor) :
+  - **Interface de l'app** (`commun/interface-app.js`, bouton téléphone en haut à droite) : la vidéo enregistrée montre
+    le plein écran de l'app (`feedback`, `components/Player.tsx` et `globals.css`) : barre d'outils de verre (poignée,
+    stylo, micro, caméscope, bulle, couleur, annuler), croix, ✓ (bleu dès qu'un trait est posé), barre du temps et un
+    point jaune à chaque instant où il dessine ; traits à la couleur et l'épaisseur de l'app. Marges du Reel : 59 pt en
+    haut, 120 pt en bas (sous le texte d'Instagram). Allumée d'office dans Absurde. Si l'app change, on change ce fichier.
+  - **Masque** (`commun/masque.js`, bouton masque : flou, pixels, aucun) : la tête du coach floutée dans sa caméra,
+    trouvée dans le téléphone par MediaPipe Face Detector (Apache 2.0, jsDelivr, version figée). Tant que la tête
+    n'est pas trouvée, toute la caméra est floutée. Allumé d'office dans Absurde.
+  - **Les ratés** (premier bouton d'Absurde) : extraits YouTube de 3-4 s coupés sur le Mac par
+    `outils/extraits/extraire.py` (Paperclip) et servis à ses seuls appareils par `https://hub.eoki.app/extraits/`
+    (Tailscale) ; jamais dans ce dépôt public.
+  Contrôle : `absurde/controle.mjs` (avec `VISAGE=<vidéo .y4m>` pour le suivi d'un vrai visage).
 - **Sous-titres traduits** (OPT-1724, 08/12) : sur un appareil `?mac=1`, Montage propose « Sous-titres en English » ;
   les phrases dites (`phrasesDe`, `commun/sous-titres.js`) partent au Mac (`POST /traduire`, Claude Sonnet), chaque
   phrase traduite garde le temps de la phrase dite et se corrige à la main. Contrôle : partie 2c de

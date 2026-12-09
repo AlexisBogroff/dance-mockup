@@ -198,6 +198,7 @@
     <h1 data-t="titre">Analyse POV</h1>
     <p data-t="intro">Importe une vidéo de toi, puis commente-la face caméra : tu dessines, tu zoomes, tu ralentis. À la fin, tu exportes et tu partages.</p>
     <button class="gros primary" id="choisir" data-t="choisir">Choisir une vidéo</button>
+    <button class="gros hidden" id="rates">Un raté (extraits YouTube)</button>
     <button class="gros hidden" id="hasard">Une vidéo au hasard (banque)</button>
     <input type="file" id="fichier" accept="video/*" class="hidden">
     <div class="erreur" id="erreur"></div>
@@ -235,6 +236,8 @@
     </div>
     <div class="groupe" id="g-cam">
       <button class="rond" id="cam" title="Caméra" aria-label="Caméra"><svg class="ico" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+      <button class="rond" id="b-masque" title="Masque sur ta tête" aria-label="Masque"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7c2.5-1.5 5-2 8-2s5.5.5 8 2c0 6-3 11-8 11S4 13 4 7z"/><path class="solid" d="M7.5 10.5c.8-.7 2.6-.8 3.3.4-.9.9-2.4 1-3.3-.4zM16.5 10.5c-.8-.7-2.6-.8-3.3.4.9.9 2.4 1 3.3-.4z"/></svg></button>
+      <button class="rond" id="b-app" title="L'interface de l'app Eoki dans la vidéo" aria-label="Interface de l'app"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M9.5 6h5"/><circle class="solid" cx="9" cy="17" r="1.3"/><circle class="solid" cx="13" cy="17" r="1.3"/></svg></button>
     </div>
    </div>
   </div>
@@ -357,8 +360,9 @@ const ICONE_PAUSE = '<svg class="ico" viewBox="0 0 24 24"><rect class="solid" x=
 const ICONE_SON = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>';
 const ICONE_MUET = '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>';
 // Le bleu de l'app d'abord (Alexis, 04/12 : « violet », c'est-à-dire le bleu d'Eoki), puis le Maize de la charte, vert, rouge, blanc, noir
-const COULEURS = [['#3D5CFF', FR ? 'Bleu Eoki' : 'Eoki blue'], ['#F5B53D', 'Maize'], ['#30D158', FR ? 'Vert' : 'Green'], ['#FF453A', FR ? 'Rouge' : 'Red'],
+const COULEURS_OUTIL = [['#3D5CFF', FR ? 'Bleu Eoki' : 'Eoki blue'], ['#F5B53D', 'Maize'], ['#30D158', FR ? 'Vert' : 'Green'], ['#FF453A', FR ? 'Rouge' : 'Red'],
   ['#FFFFFF', FR ? 'Blanc' : 'White'], ['#000000', FR ? 'Noir' : 'Black']];
+let COULEURS = COULEURS_OUTIL;
 const VITESSES = [1, 0.5, 0.25];
 
 /* ───────────── État ───────────── */
@@ -367,12 +371,13 @@ const S = {
   format: 'vertical',    // 'vertical' 1080×1920 par défaut (Alexis, 04/12) | 'paysage' 1920×1080
   W: 1080, H: 1920,
   z: 1, px: 0, py: 0,    // zoom et décalage, en pixels de la toile
-  traits: [], trait: null, couleurs: [COULEURS[0][0], COULEURS[1][0]],   // la couleur du stylo, puis celle d'avant
+  traits: [], trait: null, couleurs: [COULEURS_OUTIL[0][0], COULEURS_OUTIL[1][0]],   // la couleur du stylo, puis celle d'avant
   camOn: true, camFlux: null, camVideo: null,
   camFx: 1, camFy: 1,    // place de la caméra dans l'espace libre : 0 = à gauche / en haut, 1 = à droite / en bas
   rec: null, recDebut: 0, morceaux: [], fichierSortie: null,
   journal: null,         // pendant l'enregistrement : le micro seul, le dessin et la lecture, 10 fois par seconde (pour Montage)
   vitesse: 0,
+  reperes: [],           // les instants où il a dessiné : les points jaunes de la barre du temps (interface de l'app)
 };
 
 /* ───────────── Absurde (?absurde=1, OPT-1700) ─────────────
@@ -380,6 +385,33 @@ const S = {
    l'enregistrement démarre, jusqu'à ce qu'il lance la vidéo. Tout le reste est dans ../absurde/absurde.js. */
 const ABSURDE = new URLSearchParams(location.search).has('absurde');
 let ABS = null, ABSM = null;
+
+/* ───────────── L'interface de l'app, et le masque (OPT-1728, Alexis le 09/12) ─────────────
+   « App » : la vidéo enregistrée montre l'interface plein écran de l'app Eoki (barre d'outils, croix, ✓, barre du temps
+   et ses points jaunes), pour qu'on la reconnaisse en arrivant dans l'app (../commun/interface-app.js). Les traits
+   prennent alors la palette et l'épaisseur de l'app.
+   « Masque » : la tête du coach floutée (ou en pixels) dans sa caméra, suivie toute seule (../commun/masque.js).
+   Allumés d'office dans Absurde ; réglables (et gardés sur l'appareil) dans les deux outils. */
+const OUTIL = ABSURDE ? 'absurde' : 'pov';
+const reglage = (cle, defaut) => { try { return localStorage.getItem(cle + '-' + OUTIL) ?? defaut; } catch (e) { return defaut; } };
+const garderReglage = (cle, v) => { try { localStorage.setItem(cle + '-' + OUTIL, v); } catch (e) {} };
+S.app = reglage('interface-app', ABSURDE ? '1' : '0') === '1';
+S.masque = reglage('masque', ABSURDE ? 'flou' : 'aucun');
+let APP = null, MASQ = null;
+import('../commun/interface-app.js').then(m => { APP = m; appliquerPalette(); }).catch(e => console.warn('interface', e));
+import('../commun/masque.js').then(m => { MASQ = m; if (S.masque !== 'aucun' && S.camFlux) MASQ.charger(); }).catch(e => console.warn('masque', e));
+function appliquerPalette() {
+  const app = S.app && APP;
+  COULEURS = app ? APP.PALETTE_APP.map(([c, n]) => [c, FR ? n : ({ Jaune: 'Yellow', Rouge: 'Red', Vert: 'Green', Blanc: 'White', Noir: 'Black' })[n] || n]) : COULEURS_OUTIL;
+  if (!COULEURS.some(([c]) => c === S.couleurs[0])) S.couleurs = [COULEURS[0][0], COULEURS[1][0]];
+  majCouleurs(); majReglages();
+}
+const NOMS_MASQUE = { flou: FR ? 'Masque : flou' : 'Mask: blur', pixels: FR ? 'Masque : pixels' : 'Mask: pixels', aucun: FR ? 'Masque : aucun' : 'Mask: off' };
+function majReglages() {
+  $('b-app').classList.toggle('on', S.app);
+  $('b-masque').classList.toggle('on', S.masque !== 'aucun');
+  $('b-masque').title = NOMS_MASQUE[S.masque];
+}
 
 /* ───────────── Lecteur ───────────── */
 const L = {
@@ -402,7 +434,7 @@ const L = {
    10 min : le 04/12, Mike a essayé le correctif 3 min après sa mise en ligne. À l'ouverture, et à chaque retour sur
    l'app tant qu'on est sur l'accueil, la page relit sa version en ligne, sans cache ; si elle a changé, elle se recharge
    sur une adresse neuve (?v=…), que le cache ne connaît pas. La version s'affiche sous le bouton et dans le diagnostic. */
-const VERSION = '25';
+const VERSION = '26';
 $('version').textContent = 'v' + VERSION;
 async function verifierVersion() {
   if (!$('studio').classList.contains('hidden')) return;
@@ -425,10 +457,14 @@ if (ABSURDE) {
   document.title = 'Eoki Tools · Absurde';
   document.querySelector('#accueil h1').textContent = 'Absurde';
   document.querySelector('#accueil [data-t="intro"]').textContent = FR
-    ? "Prends une scène déjà drôle (une chute, une farce, un animal qui vole quelque chose) et analyse-la comme un geste de sport, très sérieusement. Si quelqu'un d'autre y apparaît ou l'a filmée, il faut son « oui, tu peux la publier » écrit."
-    : 'Pick a scene that is already funny (a fall, a prank, an animal stealing something) and analyse it like a sports move, very seriously.';
+    ? "Un raté déjà très vu, 3 à 4 s : il passe d'abord (le hook), puis tu reviens en arrière et tu l'analyses comme un geste de sport, très sérieusement. Ta tête est masquée, la vidéo a l'interface de l'app."
+    : 'A fail that has already been watched a lot, 3 to 4 s: it plays first (the hook), then you go back and analyse it like a sports move, very seriously.';
   // La scène drôle vient de lui (Alexis, 08/12, OPT-1724 : ses deux vidéos réussies étaient des scènes filmées par lui, déjà
   // drôles ; les vidéos de banque « ne sont pas drôles »). La banque reste en second choix, sans chargement d'office.
+  // Les ratés d'abord (OPT-1728) : un extrait YouTube de 3-4 s, déjà très vu, sert de hook ; puis sa vidéo, puis la banque
+  $('rates').classList.remove('hidden'); $('rates').classList.add('primary'); $('choisir').classList.remove('primary');
+  $('choisir').parentNode.insertBefore($('rates'), $('choisir'));
+  if (!FR) $('rates').textContent = 'A fail (YouTube clips)';
   $('choisir').textContent = FR ? 'Ta vidéo (pellicule)' : 'Your video';
   $('hasard').classList.remove('hidden');
   $('hasard').textContent = FR ? 'Un animal au hasard (banque)' : 'A random animal (stock bank)';
@@ -441,25 +477,26 @@ if (aRecharger && aRecharger.video) chargerAbsurde(aRecharger);
 else reprendreFin().then(repris => {
   if (repris) { $('refaire').textContent = FR ? 'Nouvelle vidéo' : 'New video'; $('refaire').classList.toggle('hidden', ABSURDE && !!ABS); }
 });
-async function chargerAbsurde(meme) {
-  $('hasard').disabled = true;
+async function chargerAbsurde(meme, source) {
+  $('hasard').disabled = $('rates').disabled = true;
   try {
     ABSM = ABSM || await import('../absurde/absurde.js');
-    ABS = meme || await ABSM.preparer();
+    ABS = meme || await ABSM.preparer(source);
     if (!ABS.video) { $('erreur').textContent = FR ? 'Toutes les vidéos sont faites : demande-en d\'autres à Claude.' : 'All videos are done.'; return; }
     $('erreur').textContent = FR ? 'Chargement de la vidéo…' : 'Loading the video…';
     const f = await ABSM.telecharger(ABS.video, x => { $('erreur').textContent = (FR ? 'Chargement de la vidéo… ' : 'Loading the video… ') + Math.round(x * 100) + ' %'; });
     S.fichier = f; S.secours = false; S.source = 'fichier'; S.essais = [];
     installerVideo(0);
   } catch (e) {
-    $('erreur').textContent = (FR ? 'La vidéo ne se charge pas (' : 'The video does not load (') + (e.message || e.name) + (FR ? '). Touche « Une vidéo au hasard ».' : '). Tap “A random video”.');
-  } finally { $('hasard').disabled = false; }
+    $('erreur').textContent = (FR ? 'La vidéo ne se charge pas (' : 'The video does not load (') + (e.message || e.name) + (FR ? '). Réessaie.' : '). Try again.');
+  } finally { $('hasard').disabled = $('rates').disabled = false; }
 }
 // Le son de la page se prépare dès ce toucher : il tourne déjà quand la vidéo arrive (voir brancherVideo)
 // Dans Absurde, le bouton tire une vidéo de la banque ; ailleurs, il ouvre la photothèque (OPT-1724 : il ouvrait la
 // photothèque dans Absurde aussi, cette ligne écrasant la précédente).
 $('choisir').onclick = () => { preparerAudio(); $('fichier').click(); };
 $('hasard').onclick = () => { preparerAudio(); chargerAbsurde(); };
+$('rates').onclick = () => { preparerAudio(); chargerAbsurde(null, 'rates'); };
 $('fichier').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = '';
@@ -573,6 +610,7 @@ async function allumerCamera() {
     S.camVideo.muted = true; S.camVideo.playsInline = true; S.camVideo.srcObject = S.camFlux;
     await S.camVideo.play().catch(() => {});
     brancherMicro();
+    if (MASQ && S.masque !== 'aucun') MASQ.charger();
   } catch (e) {
     S.camErreur = e && e.name;
     // NotReadable / Abort : la caméra existe et est autorisée, mais une autre app la tient (un appel, le plus souvent)
@@ -586,6 +624,17 @@ async function allumerCamera() {
   majCam();
 }
 function majCam() { $('cam').classList.toggle('on', S.camOn && !!S.camFlux); }
+$('b-masque').onclick = () => {
+  S.masque = MASQ ? MASQ.STYLES[(MASQ.STYLES.indexOf(S.masque) + 1) % MASQ.STYLES.length] : (S.masque === 'aucun' ? 'flou' : 'aucun');
+  garderReglage('masque', S.masque); majReglages();
+  if (S.masque !== 'aucun' && MASQ) MASQ.charger();
+  montrerInfo(NOMS_MASQUE[S.masque] + (S.masque !== 'aucun' && MASQ && !MASQ.pret() ? (FR ? ' (préparation : toute ta caméra est floutée en attendant)' : ' (loading: your whole camera is blurred meanwhile)') : ''), 2500);
+};
+$('b-app').onclick = () => {
+  if (S.rec) return;
+  S.app = !S.app; garderReglage('interface-app', S.app ? '1' : '0'); appliquerPalette();
+  montrerInfo(S.app ? (FR ? "Interface de l'app dans la vidéo" : 'App interface in the video') : (FR ? "Sans l'interface de l'app" : 'Without the app interface'), 2000);
+};
 $('cam').onclick = () => {
   if (!S.camFlux) { allumerCamera(); return; }
   S.camOn = !S.camOn;
@@ -749,7 +798,7 @@ $('b-palette').onclick = e => {
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#pinceau')) fermerPalette(); });
 $('annuler').onclick = () => S.traits.pop();
 $('effacer').onclick = () => { S.traits = []; };
-majCouleurs();
+majCouleurs(); majReglages();
 
 /* ───────────── Gestes (Alexis, 04/12) ─────────────
    Un doigt (ou la souris) dessine ; deux doigts zooment et déplacent l'image en même temps ; un doigt posé sur la caméra
@@ -761,7 +810,11 @@ let pince = null, enAttente = null, camGlisse = null, avertiDessin = false;
 function posToile(e) { const r = toile.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S.W, (e.clientY - r.top) / r.height * S.H]; }
 function commencerTrait(X, Y) {
   if (!L.enPause()) { L.pause(); setTimeout(majBoutonLecture, 60); }
-  S.trait = { c: S.couleurs[0], w: 9 / S.z, p: [versVideo(X, Y)] }; S.traits.push(S.trait);
+  // Dans l'interface de l'app, le trait a l'épaisseur de l'app (DrawCanvas : 0,012 du petit côté), sans ombre
+  const ep = S.app && APP ? APP.TRAIT_APP * Math.min(S.W, S.H) : 9;
+  S.trait = { c: S.couleurs[0], w: ep / S.z, app: !!(S.app && APP), p: [versVideo(X, Y)] }; S.traits.push(S.trait);
+  // Le point jaune de la barre du temps, à cet instant (un seul par instant, comme une remarque de l'app)
+  const t = L.t(); if (!S.reperes.some(r => Math.abs(r - t) < 0.15)) S.reperes.push(t);
   if (!avertiDessin) { avertiDessin = true; montrerInfo(M.dessinEfface, 3500); }
 }
 function surCamera(X, Y) {
@@ -858,7 +911,7 @@ function peindre() {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const t of S.traits) {
     ctx.strokeStyle = t.c; ctx.lineWidth = t.w;
-    ctx.shadowColor = t.c === '#000000' || t.c === '#3D5CFF' ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4 / S.z;
+    ctx.shadowColor = t.c === '#000000' || t.c === '#3D5CFF' ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.45)'; ctx.shadowBlur = t.app ? 0 : 4 / S.z;
     ctx.beginPath();
     t.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     if (t.p.length === 1) ctx.lineTo(t.p[0][0] + 0.01, t.p[0][1]);
@@ -869,8 +922,11 @@ function peindre() {
   // La caméra du coach, hors zoom, en miroir, dans son cadre de verre
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (ABS) ABSM.peindre(ctx, ABS, W, H, MARQUE[0]);
+  // L'interface de l'app remplace la marque du coin (la croix de l'app y est) ; la bulle reste sur la caméra
+  if (S.app && APP) APP.peindre(ctx, W, H, { lecture: !video.paused, t: L.t(), d: L.d(), reperes: S.reperes, couleur: S.couleurs[0],
+    brouillon: video.paused && S.traits.length > 0 });
   peindreCamera();
-  peindreMarque(W, H);
+  if (!(S.app && APP)) peindreMarque(W, H);
 }
 
 /* La caméra dans un cadre de verre (Alexis, 04/12 : la bulle « pique les yeux », essayer moins rond, sans bord, liquid glass) :
@@ -883,14 +939,18 @@ function rectCamera() {
   if (!(S.camOn && cv && cv.videoWidth)) return null;
   const W = S.W, H = S.H, vertical = H > W;
   const w = Math.round(W * (vertical ? 0.36 : 0.24)), h = Math.round(w * (vertical ? 1.2 : 0.75)), ht = h;
-  const m = Math.round(Math.min(W, H) * 0.035), lx = W - w - 2 * m, ly = H - ht - 2 * m;
-  const x = m + S.camFx * lx, y = m + S.camFy * ly;
-  return { x, y, w, h, ht, m, lx, ly };
+  const m = Math.round(Math.min(W, H) * 0.035);
+  // Avec l'interface de l'app, la caméra reste entre la barre d'outils et la barre du temps
+  const z = S.app && APP ? APP.zones(W, H) : null, y0 = z ? z.haut : m, y1 = z ? z.bas : H - m;
+  // … et à gauche du ✓ de l'app (il est au milieu à droite : la caméra ne tient pas en dessous)
+  const lx = Math.max(0, (z ? z.droite : W) - w - 2 * m), ly = Math.max(0, y1 - y0 - ht);
+  const x = m + S.camFx * lx, y = y0 + S.camFy * ly;
+  return { x, y, w, h, ht, m, lx, ly, y0 };
 }
 function placerCamera(x, y) {
   const c = rectCamera(); if (!c) return;
   S.camFx = Math.max(0, Math.min(1, (x - c.m) / c.lx));
-  S.camFy = Math.max(0, Math.min(1, (y - c.m) / c.ly));
+  S.camFy = c.ly ? Math.max(0, Math.min(1, (y - c.y0) / c.ly)) : 1;
 }
 function cadre(x, y, w, h, r) {
   const p = new Path2D();
@@ -912,6 +972,11 @@ function peindreCamera() {
   ctx.shadowColor = 'transparent'; ctx.clip(p);
   // le coach, en miroir
   ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(cv, vx, vy, sw, sh, 0, 0, w, h); ctx.restore();
+  // Le masque sur la tête (OPT-1728) ; module pas encore là : la caméra reste voilée, jamais le visage en clair
+  if (S.masque !== 'aucun') {
+    if (MASQ) MASQ.peindre(ctx, S.masque, cv, { x, y, w, h, vx, vy, sw, sh }, p);
+    else { ctx.fillStyle = '#0B0D18'; ctx.fillRect(x, y, w, h); }
+  }
   // reflet du verre sur le haut
   const reflet = ctx.createLinearGradient(0, y, 0, y + h * 0.35);
   reflet.addColorStop(0, 'rgba(255,255,255,.16)'); reflet.addColorStop(1, 'rgba(255,255,255,0)');
@@ -980,7 +1045,7 @@ function noterJournal() {
   while (j.voix.length < n) { j.voix.push(v); j.dessin.push(d); j.lecture.push(l); }
 }
 function boucle() {
-  if (S.mode) { surveiller(); peindre(); majPiste(); majNiveaux(); noterJournal(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
+  if (S.mode) { surveiller(); if (MASQ && S.masque !== 'aucun' && S.camOn) MASQ.suivre(S.camVideo); peindre(); majPiste(); majNiveaux(); noterJournal(); if (S.rec) $('chrono').textContent = mmss((Date.now() - S.recDebut) / 1000); }
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
@@ -1025,7 +1090,7 @@ function remettreStudio() {
   S.rec = null; $('rec').classList.remove('encours'); $('rec-txt').textContent = T.enregistrer || 'Enregistrer';
   $('chrono').classList.add('hidden'); $('reprise').classList.add('hidden'); $('retour').classList.remove('hidden');
   ['retour', 'f-paysage', 'f-vertical'].forEach(id => ($(id).disabled = false));
-  L.pause(); L.aller(0); S.traits = [];
+  L.pause(); L.aller(0); S.traits = []; S.reperes = [];
 }
 function repartir() { remettreStudio(); demarrer(); }
 if (!FR) { $('reprise').querySelector('span').textContent = 'Retry'; $('recommencer').textContent = 'Retry the take (same video)'; }
